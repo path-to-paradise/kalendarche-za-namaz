@@ -1037,7 +1037,7 @@ main#content {
 .lp-box h2 { margin: 0 0 1em; }
 .lp-name { width: 100%; box-sizing: border-box; font-size: 16px; padding: .6em; margin-bottom: 1em; border: 1px solid #ccc; border-radius: .5em; }
 .lp-row { display: flex; gap: 1em; }
-.lp-btn { flex: 1; font-size: 1.2em; padding: .7em; border: 0; border-radius: .6em; color: #fff; }
+.lp-btn { width: 100%; flex: 1; font-size: 1.2em; padding: .7em; border: 0; border-radius: .6em; color: #fff; }
 .lp-yes { background: #e0245e; }
 .lp-no { background: #666; }
 .lp-rain { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9999; }

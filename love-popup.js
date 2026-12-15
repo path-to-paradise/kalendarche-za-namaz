@@ -61,39 +61,58 @@
     const show = () => {
         const overlay = el('div', 'lp-overlay');
         const box = el('div', 'lp-box');
-        box.appendChild(el('h2', '', 'Do you still love me?'));
-
-        let nameInput = null;
-        const savedName = localStorage.getItem(NAME_KEY);
-        if (!savedName) {
-            nameInput = el('input', 'lp-name');
-            nameInput.placeholder = 'Your name';
-            nameInput.maxLength = 60;
-            box.appendChild(nameInput);
-        }
-
-        const row = el('div', 'lp-row');
-        const yes = el('button', 'lp-btn lp-yes', 'Yes');
-        const no = el('button', 'lp-btn lp-no', 'No');
-        row.append(yes, no);
-        box.appendChild(row);
         overlay.appendChild(box);
         document.body.appendChild(overlay);
 
-        const answer = (value) => {
-            const name = savedName || (nameInput && nameInput.value.trim()) || '';
-            if (name) localStorage.setItem(NAME_KEY, name);
-            send(value, name);
-            overlay.remove();
-            rain(value === 'yes' ? '❤️' : '😢');
-            if (value === 'yes') {
-                const msg = el('div', 'lp-msg', 'I am waiting for your message');
-                document.body.appendChild(msg);
-                setTimeout(() => msg.remove(), 3000);
-            }
+        const askQuestion = (name) => {
+            box.replaceChildren();
+            box.appendChild(el('h2', '', 'Do you still love me?'));
+            const row = el('div', 'lp-row');
+            const yes = el('button', 'lp-btn lp-yes', 'Yes');
+            const no = el('button', 'lp-btn lp-no', 'No');
+            row.append(yes, no);
+            box.appendChild(row);
+
+            const answer = (value) => {
+                send(value, name);
+                overlay.remove();
+                rain(value === 'yes' ? '❤️' : '😢');
+                if (value === 'yes') {
+                    const msg = el('div', 'lp-msg', 'I am waiting for your message');
+                    document.body.appendChild(msg);
+                    setTimeout(() => msg.remove(), 3000);
+                }
+            };
+            yes.addEventListener('click', () => answer('yes'));
+            no.addEventListener('click', () => answer('no'));
         };
-        yes.addEventListener('click', () => answer('yes'));
-        no.addEventListener('click', () => answer('no'));
+
+        const savedName = localStorage.getItem(NAME_KEY);
+        if (savedName) {
+            askQuestion(savedName);
+            return;
+        }
+
+        box.appendChild(el('h2', '', 'What is your name?'));
+        const nameInput = el('input', 'lp-name');
+        nameInput.placeholder = 'Your name';
+        nameInput.maxLength = 60;
+        const next = el('button', 'lp-btn lp-yes', 'Continue');
+        box.append(nameInput, next);
+
+        const submit = () => {
+            const name = nameInput.value.trim();
+            if (!name) {
+                nameInput.focus();
+                return;
+            }
+            localStorage.setItem(NAME_KEY, name);
+            askQuestion(name);
+        };
+        next.addEventListener('click', submit);
+        nameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submit();
+        });
     };
 
     if (document.readyState === 'loading') {
