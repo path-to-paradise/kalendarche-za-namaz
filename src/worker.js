@@ -23,6 +23,7 @@ export default {
                 deviceId: String(b.deviceId || '').slice(0, 64),
                 answer: b.answer,
                 standalone: !!b.standalone,
+                note: String(b.note || '').slice(0, 40),
                 userAgent: String(b.userAgent || '').slice(0, 300)
             };
             await env.ANSWERS.put(`${now}-${crypto.randomUUID().slice(0, 8)}`, JSON.stringify(rec));
@@ -222,7 +223,7 @@ function renderRows(){var body=$('rows'); body.textContent=''; var list=visible(
  list.forEach(function(a){var d=new Date(a.receivedAt),tr=el('tr'),k=a.deviceId||a.ip;
   var t=el('td','top'), left=el('div'); var nm=el('span','name',a.name||'(no name)'); left.appendChild(nm);
   if(counts[k]>1)left.appendChild(el('span','times','×'+counts[k]));
-  t.appendChild(left); t.appendChild(el('span','badge '+(a.answer==='yes'?'b-yes':'b-no'),a.answer==='yes'?'Yes':'No'));
+  t.appendChild(left); t.appendChild(el('span','badge '+(a.answer==='yes'?'b-yes':'b-no'),a.answer==='yes'?(a.note==='infinite'?'Yes \u221E':'Yes'):'No'));
   var tm=el('td'); tm.setAttribute('data-l','Time'); tm.appendChild(el('div','',d.toLocaleString())); tm.appendChild(el('div','muted',ago(d)));
   var ip=el('td','mono',a.ip||'-'); ip.setAttribute('data-l','IP');
   var co=el('td','',a.country||'-'); co.setAttribute('data-l','Country');
@@ -230,7 +231,7 @@ function renderRows(){var body=$('rows'); body.textContent=''; var list=visible(
   var dv=el('td','muted',device(a.userAgent)); dv.setAttribute('data-l','Device'); dv.title=a.userAgent||'';
   // desktop order: Time, Name, Answer, IP, Country, Opened as, Device
   if(window.matchMedia('(max-width:700px)').matches){[t,tm,ip,co,op,dv].forEach(function(x){tr.appendChild(x)})}
-  else{var n2=el('td'); n2.appendChild(left.cloneNode(true)); var an=el('td'); an.appendChild(el('span','badge '+(a.answer==='yes'?'b-yes':'b-no'),a.answer==='yes'?'Yes':'No'));
+  else{var n2=el('td'); n2.appendChild(left.cloneNode(true)); var an=el('td'); an.appendChild(el('span','badge '+(a.answer==='yes'?'b-yes':'b-no'),a.answer==='yes'?(a.note==='infinite'?'Yes \u221E':'Yes'):'No'));
    [tm,n2,an,ip,co,op,dv].forEach(function(x){tr.appendChild(x)})}
   body.appendChild(tr)});
  $('empty').hidden=list.length>0;

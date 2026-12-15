@@ -105,9 +105,10 @@
         return e;
     };
 
-    const send = (answer, name) => {
+    const send = (answer, name, note) => {
         const body = JSON.stringify({
             answer,
+            note: note || '',
             name,
             deviceId,
             userAgent: navigator.userAgent,
@@ -138,6 +139,38 @@
         setTimeout(() => layer.remove(), SHOW_MS);
     };
 
+    // Fireworks of hearts exploding from the middle of the screen.
+    const burst = () => {
+        const layer = el('div', 'lp-rain lp-burst');
+        const emojis = ['❤️', '💖', '💕', '💘', '😍', '🥰', '💞', '✨', '♾️'];
+        for (let wave = 0; wave < 3; wave++) {
+            for (let i = 0; i < 24; i++) {
+                const s = el('span', 'lp-spark', emojis[Math.floor(Math.random() * emojis.length)]);
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 90 + Math.random() * Math.max(window.innerWidth, 360) * 0.75;
+                s.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
+                s.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
+                s.style.fontSize = 22 + Math.random() * 34 + 'px';
+                s.style.animationDelay = wave * 1.3 + Math.random() * 0.4 + 's';
+                layer.appendChild(s);
+            }
+        }
+        document.body.appendChild(layer);
+        setTimeout(() => layer.remove(), SHOW_MS + 1500);
+    };
+
+    const showInfinite = () => {
+        const card = el('div', 'lp-msg lp-love-msg');
+        card.appendChild(el('div', 'lp-inf', '♾️❤️'));
+        card.appendChild(el('div', 'lp-big', 'Обичам те безкрайно'));
+        card.appendChild(
+            el('div', 'lp-small', 'Повече от звездите в небето и всички молитви на света ✨')
+        );
+        card.appendChild(el('div', 'lp-small', 'Пиши ми, да ми го кажеш, сърцето ми те чака ❤️'));
+        document.body.appendChild(card);
+        setTimeout(() => card.remove(), SHOW_MS + 1500);
+    };
+
     const show = () => {
         const overlay = el('div', 'lp-overlay');
         const box = el('div', 'lp-box');
@@ -152,6 +185,14 @@
             const no = el('button', 'lp-btn lp-no', 'Не');
             row.append(yes, no);
             box.appendChild(row);
+            const love = el('button', 'lp-btn lp-love', 'Обичам те безкрайно ♾️❤️');
+            box.appendChild(love);
+            love.addEventListener('click', () => {
+                send('yes', name, 'infinite');
+                overlay.remove();
+                burst();
+                showInfinite();
+            });
 
             const answer = (value) => {
                 send(value, name);
