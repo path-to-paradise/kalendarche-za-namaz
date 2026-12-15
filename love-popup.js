@@ -6,6 +6,28 @@
     if (!isIphone) return;
 
     const SHOW_MS = 5500; // how long the hearts / sad faces / message stay on screen
+    const ENABLED_KEY = 'love-popup-enabled'; // 'off' disables the popup (Settings -> Welcome message)
+    const isEnabled = () => localStorage.getItem(ENABLED_KEY) !== 'off';
+
+    // Settings toggle (only shown on iPhone, where the popup exists)
+    const setupToggle = () => {
+        const wrap = document.querySelector('#intro-setting');
+        if (!wrap) return;
+        wrap.hidden = false;
+        const buttons = wrap.querySelectorAll('[data-intro]');
+        const refresh = () =>
+            buttons.forEach((b) =>
+                b.classList.toggle('is-active', (b.dataset.intro === 'on') === isEnabled())
+            );
+        buttons.forEach((b) =>
+            b.addEventListener('click', () => {
+                localStorage.setItem(ENABLED_KEY, b.dataset.intro === 'on' ? 'on' : 'off');
+                refresh();
+            })
+        );
+        refresh();
+    };
+
     const NAME_KEY = 'love-popup-name';
     const DEVICE_KEY = 'love-popup-device';
 
@@ -117,9 +139,14 @@
         });
     };
 
+    const start = () => {
+        setupToggle();
+        if (isEnabled()) show();
+    };
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', show);
+        document.addEventListener('DOMContentLoaded', start);
     } else {
-        show();
+        start();
     }
 })();

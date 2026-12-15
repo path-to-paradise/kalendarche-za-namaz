@@ -56,6 +56,9 @@ const STRINGS = {
         styleArabic: 'Арабски',
         styleDescriptive: 'Описателен',
         languageLabel: 'Език',
+        introLabel: 'Начално съобщение',
+        introOn: 'Включено',
+        introOff: 'Изключено',
         cookieText:
             'Този сайт използва бисквитки за анализ на посещаемостта (Google Analytics), за да можем да подобряваме приложението.',
         cookieDecline: 'Отказвам',
@@ -138,6 +141,9 @@ const STRINGS = {
         styleArabic: 'Arabic',
         styleDescriptive: 'Descriptive',
         languageLabel: 'Language',
+        introLabel: 'Welcome message',
+        introOn: 'On',
+        introOff: 'Off',
         cookieText:
             'This site uses cookies for traffic analysis (Google Analytics) to help us keep improving the app.',
         cookieDecline: 'Decline',
