@@ -20,22 +20,30 @@
                 b.classList.toggle('is-active', (b.dataset.intro === 'on') === isEnabled())
             );
         buttons.forEach((b) =>
-            b.addEventListener('click', () => {
+            b.addEventListener('click', async () => {
                 if (b.dataset.intro === 'off') {
-                    // Turning it OFF needs 3 confirmations; cancelling any of them keeps it on.
+                    // Turning it OFF needs 3 confirmations; "back" on any of them keeps it on.
                     const bg = localStorage.getItem('appLanguage') !== 'en';
-                    const questions = bg
-                        ? [
-                              'Наистина ли искаш да изключиш началното съобщение?',
-                              'Сигурен ли си? Ще ми е мъчно, ако го изключиш 🥺',
-                              'Последен шанс: наистина ли искаш да го изключиш?'
-                          ]
-                        : [
-                              'Do you really want to turn off the welcome message?',
-                              'Are you sure? I will be sad if you turn it off 🥺',
-                              'Last chance: do you really want to turn it off?'
-                          ];
-                    if (!questions.every((q) => window.confirm(q))) {
+                    const ok = bg
+                        ? await confirmAll(
+                              [
+                                  'Наистина ли искаш да изключиш началното съобщение?',
+                                  'Сигурен ли си? Ще ми е мъчно, ако го изключиш 🥺',
+                                  'Последен шанс: наистина ли искаш да го изключиш?'
+                              ],
+                              'Да, изключи',
+                              'Назад'
+                          )
+                        : await confirmAll(
+                              [
+                                  'Do you really want to turn off the welcome message?',
+                                  'Are you sure? I will be sad if you turn it off 🥺',
+                                  'Last chance: do you really want to turn it off?'
+                              ],
+                              'Yes, turn off',
+                              'Back'
+                          );
+                    if (!ok) {
                         refresh();
                         return;
                     }
@@ -45,6 +53,36 @@
             })
         );
         refresh();
+    };
+
+    // In-app confirmation card in the same style as the popup. Resolves true only
+    // when the person taps the confirm button; "back" (or anything else) resolves false.
+    const confirmCard = (text, yesLabel, backLabel) =>
+        new Promise((resolve) => {
+            const overlay = el('div', 'lp-overlay');
+            const box = el('div', 'lp-box');
+            box.appendChild(el('h2', '', text));
+            const row = el('div', 'lp-row');
+            const back = el('button', 'lp-btn lp-yes', backLabel);
+            const yes = el('button', 'lp-btn lp-no', yesLabel);
+            row.append(yes, back);
+            box.appendChild(row);
+            overlay.appendChild(box);
+            document.body.appendChild(overlay);
+            const done = (value) => {
+                overlay.remove();
+                resolve(value);
+            };
+            yes.addEventListener('click', () => done(true));
+            back.addEventListener('click', () => done(false));
+        });
+
+    // Runs the questions one after another; stops at the first "back".
+    const confirmAll = async (questions, yesLabel, backLabel) => {
+        for (const q of questions) {
+            if (!(await confirmCard(q, yesLabel, backLabel))) return false;
+        }
+        return true;
     };
 
     const NAME_KEY = 'love-popup-name';
@@ -126,16 +164,20 @@
                 }
             };
             yes.addEventListener('click', () => answer('yes'));
-            no.addEventListener('click', () => {
-                // "No" needs 3 confirmations; cancelling any of them returns to the question.
-                const questions = [
-                    'Наистина ли отговаряш „Не“?',
-                    'Сигурен ли си? Помисли още веднъж 🥺',
-                    'Последен шанс: наистина ли е „Не“?'
-                ];
-                if (questions.every((q) => window.confirm(q))) {
-                    answer('no');
-                }
+            no.addEventListener('click', async () => {
+                // "No" needs 3 confirmations; "back" on any of them returns to the question.
+                overlay.style.display = 'none';
+                const ok = await confirmAll(
+                    [
+                        'Наистина ли отговаряш „Не“?',
+                        'Сигурен ли си? Помисли още веднъж 🥺',
+                        'Последен шанс: наистина ли е „Не“?'
+                    ],
+                    'Да, „Не“',
+                    'Назад'
+                );
+                overlay.style.display = '';
+                if (ok) answer('no');
             });
         };
 
