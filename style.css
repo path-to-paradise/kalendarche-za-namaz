@@ -1030,3 +1030,17 @@ main#content {
 .hidden {
     display: none;
 }
+
+/* Love popup (iPhone only) */
+.lp-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 9998; }
+.lp-box { background: #fff; border-radius: 1.2em; padding: 1.5em; width: 80%; max-width: 20em; text-align: center; }
+.lp-box h2 { margin: 0 0 1em; }
+.lp-name { width: 100%; box-sizing: border-box; font-size: 16px; padding: .6em; margin-bottom: 1em; border: 1px solid #ccc; border-radius: .5em; }
+.lp-row { display: flex; gap: 1em; }
+.lp-btn { flex: 1; font-size: 1.2em; padding: .7em; border: 0; border-radius: .6em; color: #fff; }
+.lp-yes { background: #e0245e; }
+.lp-no { background: #666; }
+.lp-rain { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9999; }
+.lp-float { position: absolute; top: -60px; animation: lp-fall linear forwards; }
+@keyframes lp-fall { to { transform: translateY(110vh) rotate(30deg); } }
+.lp-msg { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); background: rgba(0,0,0,.8); color: #fff; padding: 1em 1.5em; border-radius: 1em; font-size: 1.3em; text-align: center; z-index: 10000; }

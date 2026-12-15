@@ -1,0 +1,14 @@
+{
+    // Worker name = first part of kalendarche-za-namaz.path-to-paradise.workers.dev
+    "name": "kalendarche-za-namaz",
+    "main": "src/worker.js",
+    "compatibility_date": "2025-01-01",
+    "assets": {
+        "directory": ".",
+        "binding": "ASSETS",
+        "run_worker_first": ["/api/*"]
+    },
+    "kv_namespaces": [
+        { "binding": "ANSWERS", "id": "a3249b5730cd4c98b5cb69d47d254bb7" }
+    ]
+}

@@ -1,0 +1,10 @@
+.git
+.github
+.claude
+src
+README.md
+wrangler.jsonc
+node_modules
+.wrangler
+.prettierrc
+.assetsignore
