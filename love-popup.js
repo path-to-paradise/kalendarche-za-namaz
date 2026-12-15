@@ -21,6 +21,25 @@
             );
         buttons.forEach((b) =>
             b.addEventListener('click', () => {
+                if (b.dataset.intro === 'off') {
+                    // Turning it OFF needs 3 confirmations; cancelling any of them keeps it on.
+                    const bg = localStorage.getItem('appLanguage') !== 'en';
+                    const questions = bg
+                        ? [
+                              'Наистина ли искаш да изключиш началното съобщение?',
+                              'Сигурен ли си? Ще ми е мъчно, ако го изключиш 🥺',
+                              'Последен шанс: наистина ли искаш да го изключиш?'
+                          ]
+                        : [
+                              'Do you really want to turn off the welcome message?',
+                              'Are you sure? I will be sad if you turn it off 🥺',
+                              'Last chance: do you really want to turn it off?'
+                          ];
+                    if (!questions.every((q) => window.confirm(q))) {
+                        refresh();
+                        return;
+                    }
+                }
                 localStorage.setItem(ENABLED_KEY, b.dataset.intro === 'on' ? 'on' : 'off');
                 refresh();
             })
