@@ -79,7 +79,7 @@
                 overlay.remove();
                 rain(value === 'yes' ? '❤️' : '😢');
                 if (value === 'yes') {
-                    const msg = el('div', 'lp-msg', 'Пиши ми, да ми го кажеш');
+                    const msg = el('div', 'lp-msg', 'Пиши ми, да ми го кажеш, сърцето ми те чака ❤️');
                     document.body.appendChild(msg);
                     setTimeout(() => msg.remove(), SHOW_MS);
                 }
