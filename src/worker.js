@@ -98,20 +98,154 @@ async function loadAnswers(env) {
     return out.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 }
 
-const esc = (v) =>
-    String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
+// Data is embedded as JSON and rendered client-side with textContent (no HTML injection).
 function renderAdmin(answers) {
-    const yes = answers.filter((a) => a.answer === 'yes').length;
-    const rows = answers
-        .map(
-            (a) => `<tr class="${esc(a.answer)}"><td>${esc(a.receivedAt.replace('T', ' ').slice(0, 19))}</td><td>${esc(a.name)}</td><td><b>${esc(a.answer)}</b></td><td>${esc(a.ip)}</td><td>${esc(a.country)}</td><td>${a.standalone ? 'PWA' : 'Browser'}</td><td class="ua">${esc(a.userAgent)}</td></tr>`
-        )
-        .join('');
-    return `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin - answers</title><style>
-body{font-family:system-ui,sans-serif;margin:1em;background:#f4f4f4}h1{margin:.2em 0}table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
-th,td{padding:.5em .7em;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{background:#2e8b57;color:#fff;position:sticky;top:0}
-tr.yes td:nth-child(3){color:#c2185b}tr.no td:nth-child(3){color:#555}.ua{max-width:22em;word-break:break-all;color:#777;font-size:12px}.wrap{overflow-x:auto}
-</style></head><body><h1>Answers</h1><p>Total: ${answers.length} &middot; Yes: ${yes} &middot; No: ${answers.length - yes}</p>
-<div class="wrap"><table><tr><th>Time (UTC)</th><th>Name</th><th>Answer</th><th>IP</th><th>Country</th><th>Opened as</th><th>Device</th></tr>${rows}</table></div></body></html>`;
+    const data = JSON.stringify(answers).replace(/</g, '\\u003c');
+    return ADMIN_HTML.replace('__DATA__', () => data);
 }
+
+const ADMIN_HTML = String.raw`<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Answers - Admin</title>
+<style>
+:root{--primary:#2e8b57;--primary-dark:#1f6b41;--bg:#f2f4f3;--surface:#fff;--alt:#f5f7f5;--text:#1a1f1c;--muted:#6b7280;--border:#e3e7e3;--yes:#e11d48;--yes-bg:#ffe4ea;--no:#475569;--no-bg:#e8edf2;--shadow:0 8px 24px rgba(15,40,25,.1)}
+@media (prefers-color-scheme:dark){:root{--bg:#0c100e;--surface:#161e1a;--alt:#232d28;--text:#f2f5f2;--muted:#94a49d;--border:#313d37;--yes:#fb7195;--yes-bg:#3a1822;--no:#b6c2cf;--no-bg:#27313a;--shadow:0 8px 24px rgba(0,0,0,.5)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 'Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+header{background:var(--primary);color:#fff;padding:1.1rem 1rem}
+.bar{max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+h1{margin:0;font-size:1.3rem}
+.sub{opacity:.85;font-size:.85rem}
+.actions{display:flex;gap:.5rem}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:999px;padding:.5em 1.1em;font-weight:700;font-size:.85rem;background:rgba(255,255,255,.2);color:#fff}
+.btn:hover{background:rgba(255,255,255,.32)}
+main{max-width:1100px;margin:0 auto;padding:1rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin-bottom:1rem}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:.9rem 1rem;box-shadow:var(--shadow)}
+.stat .n{font-size:1.8rem;font-weight:800;line-height:1.1}
+.stat .l{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;margin-top:.2rem}
+.stat.yes .n{color:var(--yes)}.stat.small .n{font-size:1.15rem;padding-top:.45rem}
+.bargroup{height:8px;border-radius:99px;background:var(--no-bg);overflow:hidden;margin:.5rem 0 1rem}
+.bargroup i{display:block;height:100%;background:var(--yes);width:0;transition:width .4s}
+.tools{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.8rem}
+.search{flex:1 1 220px;padding:.65em 1em;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font:inherit;outline:none}
+.search:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(46,139,87,.2)}
+.seg{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--muted);padding:.4em .95em;border-radius:999px;font-weight:700;font-size:.85rem}
+.seg button.on{background:var(--primary);color:#fff}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:1rem;box-shadow:var(--shadow);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:var(--alt);color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:.7rem .9rem;cursor:pointer;user-select:none;white-space:nowrap}
+th.sorted::after{content:attr(data-arrow);margin-left:.3em}
+td{padding:.75rem .9rem;border-top:1px solid var(--border);vertical-align:top}
+tr:hover td{background:var(--alt)}
+.name{font-weight:700}
+.badge{display:inline-block;border-radius:999px;padding:.15em .75em;font-weight:700;font-size:.8rem}
+.b-yes{background:var(--yes-bg);color:var(--yes)}.b-no{background:var(--no-bg);color:var(--no)}
+.b-pwa{background:rgba(46,139,87,.15);color:var(--primary)}.b-web{background:var(--alt);color:var(--muted)}
+.muted{color:var(--muted);font-size:.85rem}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}
+.times{display:inline-block;margin-left:.4em;color:var(--muted);font-size:.75rem}
+.empty{padding:2.5rem 1rem;text-align:center;color:var(--muted)}
+.count{margin:.6rem .2rem;color:var(--muted);font-size:.85rem}
+@media (max-width:700px){
+ thead{display:none}
+ table,tbody,tr,td{display:block;width:100%}
+ tr{padding:.7rem .9rem;border-top:1px solid var(--border)}
+ td{border:0;padding:.12rem 0}
+ tr:hover td{background:none}
+ td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-size:.8rem}
+ td.top{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding-bottom:.35rem}
+ td.top::before{content:none}
+}
+</style></head>
+<body>
+<header><div class="bar">
+ <div><h1>Answers</h1><div class="sub" id="upd"></div></div>
+ <div class="actions"><button class="btn" id="refresh">Refresh</button><button class="btn" id="csv">Export CSV</button></div>
+</div></header>
+<main>
+ <div class="stats" id="stats"></div>
+ <div class="bargroup" title="Share of Yes answers"><i id="bar"></i></div>
+ <div class="tools">
+  <input class="search" id="q" type="search" placeholder="Search name, IP, country, device...">
+  <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
+ </div>
+ <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
+ <div class="count" id="count"></div>
+</main>
+<script>
+var DATA = __DATA__;
+var state = {filter:'all', q:'', sort:'receivedAt', dir:-1};
+var $ = function(id){return document.getElementById(id)};
+function el(tag, cls, text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e}
+function ago(d){var s=(Date.now()-d.getTime())/1000;
+ if(s<60)return 'just now'; if(s<3600)return Math.floor(s/60)+' min ago';
+ if(s<86400)return Math.floor(s/3600)+' h ago'; if(s<2592000)return Math.floor(s/86400)+' d ago';
+ return d.toLocaleDateString()}
+function device(ua){ua=ua||'';var m=ua.match(/OS (\d+)[_.](\d+)/);
+ var base=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':'Unknown';
+ return base+(m&&base==='iPhone'?' (iOS '+m[1]+'.'+m[2]+')':'')}
+var counts={}; DATA.forEach(function(a){var k=a.deviceId||a.ip; counts[k]=(counts[k]||0)+1});
+var COLS=[['receivedAt','Time'],['name','Name'],['answer','Answer'],['ip','IP address'],['country','Country'],['standalone','Opened as'],['userAgent','Device']];
+
+function visible(){var q=state.q.toLowerCase();
+ var out=DATA.filter(function(a){
+  if(state.filter!=='all'&&a.answer!==state.filter)return false;
+  if(!q)return true;
+  return [a.name,a.ip,a.country,a.userAgent,a.answer,device(a.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
+ out.sort(function(a,b){var x=a[state.sort],y=b[state.sort];
+  if(x===y)return 0; return (x>y?1:-1)*state.dir});
+ return out}
+
+function renderStats(){var yes=DATA.filter(function(a){return a.answer==='yes'}).length,total=DATA.length;
+ var people={}; DATA.forEach(function(a){people[a.deviceId||a.ip]=1});
+ var last=DATA.reduce(function(m,a){return a.receivedAt>m?a.receivedAt:m},'');
+ var box=$('stats'); box.textContent='';
+ [['Total answers',total,''],['Yes',yes,'yes'],['No',total-yes,''],['People',Object.keys(people).length,'']].forEach(function(s){
+  var d=el('div','stat '+s[2]); d.appendChild(el('div','n',s[1])); d.appendChild(el('div','l',s[0])); box.appendChild(d)});
+ var d=el('div','stat small'); d.appendChild(el('div','n',last?ago(new Date(last)):'-')); d.appendChild(el('div','l','Last answer')); box.appendChild(d);
+ $('bar').style.width=(total?Math.round(yes/total*100):0)+'%'}
+
+function renderHead(){var h=$('head'); h.textContent='';
+ COLS.forEach(function(c){var th=el('th',state.sort===c[0]?'sorted':'',c[1]);
+  if(state.sort===c[0])th.setAttribute('data-arrow',state.dir>0?'▲':'▼');
+  th.onclick=function(){if(state.sort===c[0])state.dir*=-1;else{state.sort=c[0];state.dir=c[0]==='receivedAt'?-1:1}render()};
+  h.appendChild(th)})}
+
+function renderRows(){var body=$('rows'); body.textContent=''; var list=visible();
+ list.forEach(function(a){var d=new Date(a.receivedAt),tr=el('tr'),k=a.deviceId||a.ip;
+  var t=el('td','top'), left=el('div'); var nm=el('span','name',a.name||'(no name)'); left.appendChild(nm);
+  if(counts[k]>1)left.appendChild(el('span','times','×'+counts[k]));
+  t.appendChild(left); t.appendChild(el('span','badge '+(a.answer==='yes'?'b-yes':'b-no'),a.answer==='yes'?'Yes':'No'));
+  var tm=el('td'); tm.setAttribute('data-l','Time'); tm.appendChild(el('div','',d.toLocaleString())); tm.appendChild(el('div','muted',ago(d)));
+  var ip=el('td','mono',a.ip||'-'); ip.setAttribute('data-l','IP');
+  var co=el('td','',a.country||'-'); co.setAttribute('data-l','Country');
+  var op=el('td'); op.setAttribute('data-l','Opened as'); op.appendChild(el('span','badge '+(a.standalone?'b-pwa':'b-web'),a.standalone?'Installed app':'Browser'));
+  var dv=el('td','muted',device(a.userAgent)); dv.setAttribute('data-l','Device'); dv.title=a.userAgent||'';
+  // desktop order: Time, Name, Answer, IP, Country, Opened as, Device
+  if(window.matchMedia('(max-width:700px)').matches){[t,tm,ip,co,op,dv].forEach(function(x){tr.appendChild(x)})}
+  else{var n2=el('td'); n2.appendChild(left.cloneNode(true)); var an=el('td'); an.appendChild(el('span','badge '+(a.answer==='yes'?'b-yes':'b-no'),a.answer==='yes'?'Yes':'No'));
+   [tm,n2,an,ip,co,op,dv].forEach(function(x){tr.appendChild(x)})}
+  body.appendChild(tr)});
+ $('empty').hidden=list.length>0;
+ $('count').textContent='Showing '+list.length+' of '+DATA.length+' answers'}
+
+function render(){renderStats();renderHead();renderRows();$('upd').textContent='Updated '+new Date().toLocaleTimeString()}
+
+$('q').oninput=function(e){state.q=e.target.value;renderRows()};
+$('seg').onclick=function(e){var f=e.target.getAttribute('data-f'); if(!f)return; state.filter=f;
+ Array.prototype.forEach.call($('seg').children,function(b){b.classList.toggle('on',b===e.target)}); renderRows()};
+$('refresh').onclick=function(){location.reload()};
+$('csv').onclick=function(){var rows=[['Time (UTC)','Name','Answer','IP','Country','Opened as','User agent']];
+ visible().forEach(function(a){rows.push([a.receivedAt,a.name,a.answer,a.ip,a.country,a.standalone?'app':'browser',a.userAgent])});
+ var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v); if(/^[=+\-@]/.test(v))v="'"+v; return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
+ var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download='answers.csv'; a.click()};
+window.matchMedia('(max-width:700px)').addEventListener('change',renderRows);
+render();
+</script></body></html>`;
