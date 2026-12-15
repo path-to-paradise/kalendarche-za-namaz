@@ -5,6 +5,7 @@
     const isIphone = /iPhone|iPod/.test(navigator.userAgent);
     if (!isIphone) return;
 
+    const SHOW_MS = 5500; // how long the hearts / sad faces / message stay on screen
     const NAME_KEY = 'love-popup-name';
     const DEVICE_KEY = 'love-popup-device';
 
@@ -50,12 +51,12 @@
             const s = el('span', 'lp-float', emoji);
             s.style.left = Math.random() * 100 + '%';
             s.style.fontSize = 24 + Math.random() * 40 + 'px';
-            s.style.animationDelay = Math.random() * 1.2 + 's';
-            s.style.animationDuration = 1.8 + Math.random() * 1.2 + 's';
+            s.style.animationDelay = Math.random() * 2.2 + 's';
+            s.style.animationDuration = 2.4 + Math.random() * 0.9 + 's';
             layer.appendChild(s);
         }
         document.body.appendChild(layer);
-        setTimeout(() => layer.remove(), 3000);
+        setTimeout(() => layer.remove(), SHOW_MS);
     };
 
     const show = () => {
@@ -78,9 +79,9 @@
                 overlay.remove();
                 rain(value === 'yes' ? '❤️' : '😢');
                 if (value === 'yes') {
-                    const msg = el('div', 'lp-msg', 'Чакам твоето съобщение');
+                    const msg = el('div', 'lp-msg', 'Пиши ми, да ми го кажеш');
                     document.body.appendChild(msg);
-                    setTimeout(() => msg.remove(), 3000);
+                    setTimeout(() => msg.remove(), SHOW_MS);
                 }
             };
             yes.addEventListener('click', () => answer('yes'));
