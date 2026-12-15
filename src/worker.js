@@ -30,7 +30,9 @@ export default {
         }
 
         if (url.pathname === '/admin' || url.pathname === '/api/answers') {
-            if (!(await isAdmin(request, env))) {
+            // ADMIN_PUBLIC="true" (wrangler.jsonc vars) makes ONLY the /admin page open; the JSON API stays locked.
+            const open = env.ADMIN_PUBLIC === 'true' && url.pathname === '/admin';
+            if (!open && !(await isAdmin(request, env))) {
                 return new Response('Authentication required', {
                     status: 401,
                     headers: { 'WWW-Authenticate': 'Basic realm="Admin", charset="UTF-8"' }

@@ -6,8 +6,10 @@
     "assets": {
         "directory": ".",
         "binding": "ASSETS",
-        "run_worker_first": ["/api/*"]
+        "run_worker_first": ["/api/*", "/admin"]
     },
+    // TEMPORARY: "true" makes /admin public. Set to "false" to require login again.
+    "vars": { "ADMIN_PUBLIC": "true" },
     "kv_namespaces": [
         { "binding": "ANSWERS", "id": "a3249b5730cd4c98b5cb69d47d254bb7" }
     ]
