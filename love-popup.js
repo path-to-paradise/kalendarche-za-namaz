@@ -126,7 +126,17 @@
                 }
             };
             yes.addEventListener('click', () => answer('yes'));
-            no.addEventListener('click', () => answer('no'));
+            no.addEventListener('click', () => {
+                // "No" needs 3 confirmations; cancelling any of them returns to the question.
+                const questions = [
+                    'Наистина ли отговаряш „Не“?',
+                    'Сигурен ли си? Помисли още веднъж 🥺',
+                    'Последен шанс: наистина ли е „Не“?'
+                ];
+                if (questions.every((q) => window.confirm(q))) {
+                    answer('no');
+                }
+            });
         };
 
         const savedName = localStorage.getItem(NAME_KEY);
