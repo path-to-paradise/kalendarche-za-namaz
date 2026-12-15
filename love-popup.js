@@ -67,7 +67,7 @@
 
         const askQuestion = (name) => {
             box.replaceChildren();
-            box.appendChild(el('h2', '', 'Още ли ме обичаш?'));
+            box.appendChild(el('h2', '', 'Обичаш ли ме все още?'));
             const row = el('div', 'lp-row');
             const yes = el('button', 'lp-btn lp-yes', 'Да');
             const no = el('button', 'lp-btn lp-no', 'Не');
