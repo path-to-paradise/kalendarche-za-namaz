@@ -66,10 +66,10 @@
 
         const askQuestion = (name) => {
             box.replaceChildren();
-            box.appendChild(el('h2', '', 'Do you still love me?'));
+            box.appendChild(el('h2', '', 'Още ли ме обичаш?'));
             const row = el('div', 'lp-row');
-            const yes = el('button', 'lp-btn lp-yes', 'Yes');
-            const no = el('button', 'lp-btn lp-no', 'No');
+            const yes = el('button', 'lp-btn lp-yes', 'Да');
+            const no = el('button', 'lp-btn lp-no', 'Не');
             row.append(yes, no);
             box.appendChild(row);
 
@@ -78,7 +78,7 @@
                 overlay.remove();
                 rain(value === 'yes' ? '❤️' : '😢');
                 if (value === 'yes') {
-                    const msg = el('div', 'lp-msg', 'I am waiting for your message');
+                    const msg = el('div', 'lp-msg', 'Чакам твоето съобщение');
                     document.body.appendChild(msg);
                     setTimeout(() => msg.remove(), 3000);
                 }
@@ -93,11 +93,12 @@
             return;
         }
 
-        box.appendChild(el('h2', '', 'What is your name?'));
+        box.appendChild(el('h2', '', 'Как се казваш?'));
         const nameInput = el('input', 'lp-name');
-        nameInput.placeholder = 'Your name';
+        nameInput.placeholder = 'Твоето име';
         nameInput.maxLength = 60;
-        const next = el('button', 'lp-btn lp-yes', 'Continue');
+        nameInput.setAttribute('autocomplete', 'name');
+        const next = el('button', 'lp-btn lp-yes', 'Продължи');
         box.append(nameInput, next);
 
         const submit = () => {
