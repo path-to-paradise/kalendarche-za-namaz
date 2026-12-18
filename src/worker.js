@@ -1,6 +1,7 @@
 // Worker entry: handles /api/* and lets everything else fall through to static assets.
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
 const VISIT_PREFIX = 'visit:';
+const EVENT_TYPES = ['hide_button', 'settings_off', 'settings_on'];
 const VALID_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 export default {
@@ -72,8 +73,41 @@ export default {
                 lastSeen: now,
                 count: old.count + 1,
                 // Every single open is logged (time + IP at that moment).
-                opens: [...prevOpens, { t: now, ip }].slice(-5000)
+                opens: [...prevOpens, { t: now, ip }].slice(-5000),
+                // Logged on every open, even when the welcome popup is switched off.
+                popupOff: typeof b.popupOff === 'boolean' ? b.popupOff : !!old.popupOff,
+                events: old.events || []
             };
+            await env.ANSWERS.put(key, JSON.stringify(rec));
+            return Response.json({ ok: true });
+        }
+
+        // Popup switch events: tapping "hide" in the popup, or On/Off in Settings.
+        if (url.pathname === '/api/event' && request.method === 'POST') {
+            let b;
+            try {
+                b = await request.json();
+            } catch (e) {
+                return new Response('bad request', { status: 400 });
+            }
+            const deviceId = String(b.deviceId || '');
+            const type = String(b.type || '');
+            if (!VALID_ID.test(deviceId) || !EVENT_TYPES.includes(type)) {
+                return new Response('bad request', { status: 400 });
+            }
+            const now = new Date().toISOString();
+            const key = VISIT_PREFIX + deviceId;
+            const rec = JSON.parse((await env.ANSWERS.get(key)) || 'null') || {
+                deviceId,
+                name: '',
+                firstSeen: now,
+                lastSeen: now,
+                count: 0,
+                opens: []
+            };
+            if (b.name) rec.name = String(b.name).slice(0, 60);
+            rec.popupOff = type === 'hide_button' || type === 'settings_off';
+            rec.events = [...(rec.events || []), { t: now, type, ip: request.headers.get('CF-Connecting-IP') || '' }].slice(-200);
             await env.ANSWERS.put(key, JSON.stringify(rec));
             return Response.json({ ok: true });
         }
@@ -251,7 +285,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -347,6 +381,17 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings'};
+function popupCell(v){
+ var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).slice().reverse(), open=false;
+ box.appendChild(el('span','badge '+(off?'b-no':'b-pwa'),off?'Off':'On'));
+ var list=el('div'), tog=el('button','otoggle');
+ function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
+  (open?log:log.slice(0,1)).forEach(function(e){var line=el('div','oline',new Date(e.t).toLocaleString()+' \u2013 '+(EVENT_LABELS[e.type]||e.type)); list.appendChild(line)});
+  tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=1}
+ tog.onclick=function(){open=!open;draw()};
+ draw(); box.appendChild(list); box.appendChild(tog); return box}
+
 function renderPeople(){var body=$('prows'); body.textContent='';
  var q=state.q.toLowerCase(), latest={};
  DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a});
@@ -365,6 +410,7 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('Opened as',el('span','badge '+(v.standalone?'b-pwa':'b-web'),v.standalone?'Installed app':'Browser'));
   var dv=el('span','muted',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
   cell('App opens',opensCell(v));
+  cell('Welcome popup',popupCell(v));
   body.appendChild(tr)});
  $('pempty').hidden=all.length>0}
 

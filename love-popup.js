@@ -9,6 +9,22 @@
     const ENABLED_KEY = 'love-popup-enabled'; // 'off' disables the popup (Settings -> Welcome message)
     const isEnabled = () => localStorage.getItem(ENABLED_KEY) !== 'off';
 
+    // Logs popup on/off actions on the server (separate from the answers).
+    const sendEvent = (type) => {
+        try {
+            fetch('/api/event', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    deviceId: localStorage.getItem('love-popup-device') || '',
+                    name: localStorage.getItem('love-popup-name') || '',
+                    type
+                }),
+                keepalive: true
+            }).catch(() => {});
+        } catch (e) {}
+    };
+
     let refreshToggle = () => {}; // keeps the Settings switch in sync when the popup is hidden from its own button
 
     // Settings toggle (only shown on iPhone, where the popup exists)
@@ -24,6 +40,7 @@
         buttons.forEach((b) =>
             b.addEventListener('click', () => {
                 localStorage.setItem(ENABLED_KEY, b.dataset.intro === 'on' ? 'on' : 'off');
+                sendEvent(b.dataset.intro === 'on' ? 'settings_on' : 'settings_off');
                 refresh();
             })
         );
@@ -102,6 +119,7 @@
             later.addEventListener('click', () => {
                 // Same switch as Settings -> Welcome message: stays off until turned back on there.
                 localStorage.setItem(ENABLED_KEY, 'off');
+                sendEvent('hide_button');
                 refreshToggle();
                 overlay.remove();
             });
@@ -160,7 +178,8 @@
                     deviceId,
                     name: localStorage.getItem(NAME_KEY) || '',
                     userAgent: navigator.userAgent,
-                    standalone: !!navigator.standalone
+                    standalone: !!navigator.standalone,
+                    popupOff: !isEnabled()
                 }),
                 keepalive: true
             }).catch(() => {});
