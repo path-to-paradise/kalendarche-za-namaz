@@ -212,6 +212,13 @@ tr:hover td{background:var(--alt)}
 .times{display:inline-block;margin-left:.4em;color:var(--muted);font-size:.75rem}
 .empty{padding:2.5rem 1rem;text-align:center;color:var(--muted)}
 .sec{font-size:1.05rem;margin:1.2rem .2rem .6rem}
+.pager{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;margin:.7rem .1rem 0}
+.pager:empty{display:none}.pinfo{color:var(--muted);font-size:.85rem}
+.pnav{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}
+.pbtn{min-width:2.1rem;height:2.1rem;padding:0 .6rem;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-weight:700;font-size:.85rem}
+.pbtn.on{background:var(--primary);border-color:var(--primary);color:#fff}.pbtn:disabled{opacity:.4;cursor:default}
+.pdots{color:var(--muted);padding:0 .15rem}
+.psize{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.4em .8em;font:inherit;font-size:.85rem}
 .count{margin:.6rem .2rem;color:var(--muted);font-size:.85rem}
 @media (max-width:700px){
  thead{display:none}
@@ -238,13 +245,34 @@ tr:hover td{background:var(--alt)}
  </div>
  <h2 class="sec">People &amp; app opens</h2>
  <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
+ <div class="pager" id="pager"></div>
  <div class="count" id="count"></div>
 </main>
 <script>
 var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits;
-var state = {filter:'all', q:'', sort:'receivedAt', dir:-1};
+var state = {filter:'all', q:'', sort:'receivedAt', dir:-1, page:1, size:10, ppage:1, psize:10};
+// Returns the slice for the current page and draws the pager controls into box.
+function paginate(all, pk, sk, box, redraw){
+ var size=state[sk], pages=Math.max(1,Math.ceil(all.length/size));
+ if(state[pk]>pages)state[pk]=pages; if(state[pk]<1)state[pk]=1;
+ var page=state[pk], from=(page-1)*size, items=all.slice(from,from+size);
+ var b=$(box); b.textContent='';
+ if(all.length<=10){return items}
+ var info=el('span','pinfo',(from+1)+'\u2013'+(from+items.length)+' of '+all.length);
+ var nav=el('div','pnav');
+ function btn(label,target,on,dis){var x=el('button','pbtn'+(on?' on':''),label); x.disabled=!!dis;
+  x.onclick=function(){state[pk]=target;redraw()}; nav.appendChild(x)}
+ btn('\u2039',page-1,false,page<=1);
+ var shown=[]; for(var i=1;i<=pages;i++){if(i===1||i===pages||Math.abs(i-page)<=1)shown.push(i)}
+ var prev=0; shown.forEach(function(i){if(i-prev>1)nav.appendChild(el('span','pdots','\u2026')); btn(String(i),i,i===page,false); prev=i});
+ btn('\u203A',page+1,false,page>=pages);
+ var sel=el('select','psize'); [10,25,50,100].forEach(function(n){var o=el('option','',n+' / page'); o.value=n; if(n===size)o.selected=true; sel.appendChild(o)});
+ sel.onchange=function(){state[sk]=+sel.value;state[pk]=1;redraw()};
+ b.appendChild(info); b.appendChild(nav); b.appendChild(sel);
+ return items}
 var $ = function(id){return document.getElementById(id)};
 function el(tag, cls, text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e}
 function ago(d){var s=(Date.now()-d.getTime())/1000;
@@ -279,10 +307,10 @@ function renderStats(){var yes=DATA.filter(function(a){return a.answer==='yes'})
 function renderHead(){var h=$('head'); h.textContent='';
  COLS.forEach(function(c){var th=el('th',state.sort===c[0]?'sorted':'',c[1]);
   if(state.sort===c[0])th.setAttribute('data-arrow',state.dir>0?'▲':'▼');
-  th.onclick=function(){if(state.sort===c[0])state.dir*=-1;else{state.sort=c[0];state.dir=c[0]==='receivedAt'?-1:1}render()};
+  th.onclick=function(){state.page=1;if(state.sort===c[0])state.dir*=-1;else{state.sort=c[0];state.dir=c[0]==='receivedAt'?-1:1}render()};
   h.appendChild(th)})}
 
-function renderRows(){var body=$('rows'); body.textContent=''; var list=visible();
+function renderRows(){var body=$('rows'); body.textContent=''; var all=visible(); var list=paginate(all,'page','size','pager',renderRows);
  list.forEach(function(a){var d=new Date(a.receivedAt),tr=el('tr'),k=a.deviceId||a.ip;
   var t=el('td','top'), left=el('div'); var nm=el('span','name',a.name||'(no name)'); left.appendChild(nm);
   if(counts[k]>1)left.appendChild(el('span','times','×'+counts[k]));
@@ -297,13 +325,14 @@ function renderRows(){var body=$('rows'); body.textContent=''; var list=visible(
   else{var n2=el('td'); n2.appendChild(left.cloneNode(true)); var an=el('td'); an.appendChild(el('span','badge '+(a.answer==='yes'?'b-yes':'b-no'),a.answer==='yes'?'Yes':'No'));
    [tm,n2,an,ip,co,op,dv].forEach(function(x){tr.appendChild(x)})}
   body.appendChild(tr)});
- $('empty').hidden=list.length>0;
- $('count').textContent='Showing '+list.length+' of '+DATA.length+' answers'}
+ $('empty').hidden=all.length>0;
+ $('count').textContent=all.length===DATA.length?DATA.length+' answers':all.length+' of '+DATA.length+' answers match'}
 
 function renderPeople(){var body=$('prows'); body.textContent='';
  var q=state.q.toLowerCase(), latest={};
  DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a});
- var list=VISITS.filter(function(v){return !q||[v.name,v.ip,v.country,v.userAgent,device(v.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
+ var all=VISITS.filter(function(v){return !q||[v.name,v.ip,v.country,v.userAgent,device(v.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
+ var list=paginate(all,'ppage','psize','ppager',renderPeople);
  list.forEach(function(v){var tr=el('tr'),la=latest[v.deviceId];
   function cell(label,node){var td=el('td'); td.setAttribute('data-l',label); td.appendChild(typeof node==='string'?document.createTextNode(node):node); tr.appendChild(td)}
   cell('Name',el('span','name',v.name||'(no name yet)'));
@@ -317,12 +346,12 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('Opened as',el('span','badge '+(v.standalone?'b-pwa':'b-web'),v.standalone?'Installed app':'Browser'));
   var dv=el('span','muted',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
   body.appendChild(tr)});
- $('pempty').hidden=list.length>0}
+ $('pempty').hidden=all.length>0}
 
 function render(){renderStats();renderPeople();renderHead();renderRows();$('upd').textContent='Updated '+new Date().toLocaleTimeString()}
 
-$('q').oninput=function(e){state.q=e.target.value;renderRows();renderPeople()};
-$('seg').onclick=function(e){var f=e.target.getAttribute('data-f'); if(!f)return; state.filter=f;
+$('q').oninput=function(e){state.q=e.target.value;state.page=1;state.ppage=1;renderRows();renderPeople()};
+$('seg').onclick=function(e){var f=e.target.getAttribute('data-f'); if(!f)return; state.filter=f; state.page=1;
  Array.prototype.forEach.call($('seg').children,function(b){b.classList.toggle('on',b===e.target)}); renderRows()};
 $('refresh').onclick=function(){location.reload()};
 $('csv').onclick=function(){var rows=[['Time (UTC)','Name','Answer','IP','Country','Opened as','User agent']];
