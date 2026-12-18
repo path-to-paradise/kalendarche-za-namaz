@@ -285,7 +285,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -393,15 +393,23 @@ function popupCell(v){
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
 function renderPeople(){var body=$('prows'); body.textContent='';
- var q=state.q.toLowerCase(), latest={};
- DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a});
+ var q=state.q.toLowerCase(), latest={}, tally={};
+ DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a;
+  var t=tally[k]||(tally[k]={yes:0,no:0}); if(a.answer==='yes')t.yes++; else t.no++});
  var all=VISITS.filter(function(v){return !q||[v.name,v.ip,v.country,v.userAgent,device(v.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
  var list=paginate(all,'ppage','psize','ppager',renderPeople);
  list.forEach(function(v){var tr=el('tr'),la=latest[v.deviceId];
   function cell(label,node){var td=el('td'); td.setAttribute('data-l',label); td.appendChild(typeof node==='string'?document.createTextNode(node):node); tr.appendChild(td)}
   cell('Name',el('span','name',v.name||'(no name yet)'));
   cell('Opens',el('span','badge b-pwa',String(v.count)));
-  cell('Last answer',la?el('span','badge '+(la.answer==='yes'?'b-yes':'b-no'),la.answer==='yes'?'Yes':'No'):'-');
+  var tl=tally[v.deviceId]||{yes:0,no:0};
+  cell('Yes',el('span','badge b-yes',String(tl.yes)));
+  cell('No',el('span','badge b-no',String(tl.no)));
+  var lac=el('div');
+  if(la){lac.appendChild(el('span','badge '+(la.answer==='yes'?'b-yes':'b-no'),la.answer==='yes'?'Yes':'No'));
+   var lt=new Date(la.receivedAt); lac.appendChild(el('div','muted',lt.toLocaleString())); lac.appendChild(el('div','muted',ago(lt)))}
+  else lac.appendChild(document.createTextNode('-'));
+  cell('Last answer',lac);
   var f=new Date(v.firstSeen),l=new Date(v.lastSeen);
   var ls=el('div'); ls.appendChild(el('div','',l.toLocaleString())); ls.appendChild(el('div','muted',ago(l))); cell('Last opened',ls);
   cell('First opened',f.toLocaleDateString());
