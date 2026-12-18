@@ -2,7 +2,7 @@
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
 const VISIT_PREFIX = 'visit:';
 const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
-const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset'];
+const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use'];
 
 // Keeps only a small flat map of short strings (the person's current app settings).
 function cleanSettings(x) {
@@ -301,7 +301,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -397,7 +397,7 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
-var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih'};
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla'};
 function popupCell(v){
  var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).slice().reverse(), open=false;
  box.appendChild(el('span','badge '+(off?'b-no':'b-pwa'),off?'Off':'On'));
@@ -421,6 +421,18 @@ function logCell(v,types,summary){
 function tasbihCell(v){return logCell(v,['tasbih_open','tasbih_count','tasbih_reset'],function(log){
  var opens=log.filter(function(e){return e.type==='tasbih_open'}).length, c=(v.settings||{}).tasbihCount;
  return el('div','',(opens?'Opened '+opens+'x':'')+(c!==undefined?(opens?' \u00B7 ':'')+'count now '+c:''))})}
+function qiblaCell(v){var log=(v.events||[]).filter(function(e){return e.type==='qibla_use'}).reverse(), open=false, box=el('div','opens');
+ if(!log.length){box.appendChild(el('span','muted','Never')); return box}
+ var list=el('div'), tog=el('button','otoggle');
+ function line(e){var d=el('div','oline'); d.appendChild(document.createTextNode(new Date(e.t).toLocaleString()+' \u2013 '));
+  var m=/^(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/.exec(e.detail||'');
+  if(m){var a=el('a','',e.detail); a.href='https://www.google.com/maps?q='+m[1]+','+m[2]; a.target='_blank'; a.rel='noopener noreferrer'; d.appendChild(a)}
+  else d.appendChild(document.createTextNode(e.detail||'')); return d}
+ function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
+  (open?log:log.slice(0,3)).forEach(function(e){list.appendChild(line(e))});
+  tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=3}
+ tog.onclick=function(){open=!open;draw()};
+ draw(); box.appendChild(el('div','',log.length+' use'+(log.length>1?'s':''))); box.appendChild(list); box.appendChild(tog); return box}
 var SETTING_NAMES={theme:'Theme',color:'Color',prayerNames:'Prayer names',language:'Language',city:'City',notes:'Forbidden/recommended notes',welcomePopup:'Welcome popup'};
 function settingsCell(v){return logCell(v,['settings_open','setting_change'],function(log){
  var box=el('div'), s=v.settings||{}, opens=log.filter(function(e){return e.type==='settings_open'}).length;
@@ -457,6 +469,7 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('Welcome popup',popupCell(v));
   cell('Tasbih',tasbihCell(v));
   cell('Settings',settingsCell(v));
+  cell('Qibla location',qiblaCell(v));
   body.appendChild(tr)});
  $('pempty').hidden=all.length>0}
 

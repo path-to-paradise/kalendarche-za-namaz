@@ -84,6 +84,12 @@
 
     function onPosition(pos) {
         var r = bearingAndDistance(pos.coords.latitude, pos.coords.longitude);
+        // Logged for the app owner on tracked devices (see the notice on the start screen).
+        document.dispatchEvent(new CustomEvent('app-track', { detail: {
+            type: 'qibla_use',
+            detail: pos.coords.latitude.toFixed(5) + ',' + pos.coords.longitude.toFixed(5) +
+                (pos.coords.accuracy ? ' (\u00B1' + Math.round(pos.coords.accuracy) + ' m)' : '')
+        } }));
         qibla = r.bearing;
         needle.style.transform = 'rotate(' + qibla + 'deg)';
         var deg = Math.round(qibla);
