@@ -1,5 +1,8 @@
 // Worker entry: handles /api/* and lets everything else fall through to static assets.
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
+const VISIT_PREFIX = 'visit:';
+const VALID_ID = /^[A-Za-z0-9-]{8,64}$/;
+
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
@@ -26,6 +29,48 @@ export default {
                 userAgent: String(b.userAgent || '').slice(0, 300)
             };
             await env.ANSWERS.put(`${now}-${crypto.randomUUID().slice(0, 8)}`, JSON.stringify(rec));
+            // Keep the person's name on their visit record up to date.
+            if (VALID_ID.test(rec.deviceId) && rec.name) {
+                const old = JSON.parse((await env.ANSWERS.get(VISIT_PREFIX + rec.deviceId)) || 'null');
+                if (old) {
+                    old.name = rec.name;
+                    await env.ANSWERS.put(VISIT_PREFIX + rec.deviceId, JSON.stringify(old));
+                }
+            }
+            return Response.json({ ok: true });
+        }
+
+        // One call per app open: counts how many times each device opened the app.
+        if (url.pathname === '/api/visit' && request.method === 'POST') {
+            let b;
+            try {
+                b = await request.json();
+            } catch (e) {
+                return new Response('bad request', { status: 400 });
+            }
+            const deviceId = String(b.deviceId || '');
+            if (!VALID_ID.test(deviceId)) return new Response('bad request', { status: 400 });
+            const now = new Date().toISOString();
+            const key = VISIT_PREFIX + deviceId;
+            const old = JSON.parse((await env.ANSWERS.get(key)) || 'null') || {
+                firstSeen: now,
+                count: 0,
+                recent: [],
+                name: ''
+            };
+            const rec = {
+                deviceId,
+                name: String(b.name || '').slice(0, 60) || old.name || '',
+                ip: request.headers.get('CF-Connecting-IP') || '',
+                country: request.headers.get('CF-IPCountry') || '',
+                standalone: !!b.standalone,
+                userAgent: String(b.userAgent || '').slice(0, 300),
+                firstSeen: old.firstSeen,
+                lastSeen: now,
+                count: old.count + 1,
+                recent: [...(old.recent || []), now].slice(-20)
+            };
+            await env.ANSWERS.put(key, JSON.stringify(rec));
             return Response.json({ ok: true });
         }
 
@@ -38,9 +83,9 @@ export default {
                     headers: { 'WWW-Authenticate': 'Basic realm="Admin", charset="UTF-8"' }
                 });
             }
-            const answers = await loadAnswers(env);
-            if (url.pathname === '/api/answers') return Response.json(answers);
-            return new Response(renderAdmin(answers), {
+            const [answers, visits] = await Promise.all([loadAnswers(env), loadVisits(env)]);
+            if (url.pathname === '/api/answers') return Response.json({ answers, visits });
+            return new Response(renderAdmin(answers, visits), {
                 headers: {
                     'Content-Type': 'text/html; charset=utf-8',
                     'Cache-Control': 'no-store',
@@ -92,15 +137,29 @@ async function loadAnswers(env) {
     let cursor;
     do {
         const page = await env.ANSWERS.list({ cursor });
-        for (const k of page.keys) out.push(JSON.parse(await env.ANSWERS.get(k.name)));
+        for (const k of page.keys) {
+            if (k.name.startsWith(VISIT_PREFIX)) continue;
+            out.push(JSON.parse(await env.ANSWERS.get(k.name)));
+        }
         cursor = page.list_complete ? undefined : page.cursor;
     } while (cursor);
     return out.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 }
 
+async function loadVisits(env) {
+    const out = [];
+    let cursor;
+    do {
+        const page = await env.ANSWERS.list({ prefix: VISIT_PREFIX, cursor });
+        for (const k of page.keys) out.push(JSON.parse(await env.ANSWERS.get(k.name)));
+        cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+    return out.sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
+}
+
 // Data is embedded as JSON and rendered client-side with textContent (no HTML injection).
-function renderAdmin(answers) {
-    const data = JSON.stringify(answers).replace(/</g, '\\u003c');
+function renderAdmin(answers, visits) {
+    const data = JSON.stringify({ answers, visits }).replace(/</g, '\\u003c');
     return ADMIN_HTML.replace('__DATA__', () => data);
 }
 
@@ -152,6 +211,7 @@ tr:hover td{background:var(--alt)}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}
 .times{display:inline-block;margin-left:.4em;color:var(--muted);font-size:.75rem}
 .empty{padding:2.5rem 1rem;text-align:center;color:var(--muted)}
+.sec{font-size:1.05rem;margin:1.2rem .2rem .6rem}
 .count{margin:.6rem .2rem;color:var(--muted);font-size:.85rem}
 @media (max-width:700px){
  thead{display:none}
@@ -176,11 +236,14 @@ tr:hover td{background:var(--alt)}
   <input class="search" id="q" type="search" placeholder="Search name, IP, country, device...">
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
+ <h2 class="sec">People &amp; app opens</h2>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
  <div class="count" id="count"></div>
 </main>
 <script>
-var DATA = __DATA__;
+var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits;
 var state = {filter:'all', q:'', sort:'receivedAt', dir:-1};
 var $ = function(id){return document.getElementById(id)};
 function el(tag, cls, text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e}
@@ -204,10 +267,11 @@ function visible(){var q=state.q.toLowerCase();
  return out}
 
 function renderStats(){var yes=DATA.filter(function(a){return a.answer==='yes'}).length,total=DATA.length;
- var people={}; DATA.forEach(function(a){people[a.deviceId||a.ip]=1});
+ var people={}; DATA.forEach(function(a){people[a.deviceId||a.ip]=1}); VISITS.forEach(function(v){people[v.deviceId]=1});
+ var opens=VISITS.reduce(function(n,v){return n+v.count},0);
  var last=DATA.reduce(function(m,a){return a.receivedAt>m?a.receivedAt:m},'');
  var box=$('stats'); box.textContent='';
- [['Total answers',total,''],['Yes',yes,'yes'],['No',total-yes,''],['People',Object.keys(people).length,'']].forEach(function(s){
+ [['Total answers',total,''],['Yes',yes,'yes'],['No',total-yes,''],['People',Object.keys(people).length,''],['App opens',opens,'']].forEach(function(s){
   var d=el('div','stat '+s[2]); d.appendChild(el('div','n',s[1])); d.appendChild(el('div','l',s[0])); box.appendChild(d)});
  var d=el('div','stat small'); d.appendChild(el('div','n',last?ago(new Date(last)):'-')); d.appendChild(el('div','l','Last answer')); box.appendChild(d);
  $('bar').style.width=(total?Math.round(yes/total*100):0)+'%'}
@@ -236,9 +300,28 @@ function renderRows(){var body=$('rows'); body.textContent=''; var list=visible(
  $('empty').hidden=list.length>0;
  $('count').textContent='Showing '+list.length+' of '+DATA.length+' answers'}
 
-function render(){renderStats();renderHead();renderRows();$('upd').textContent='Updated '+new Date().toLocaleTimeString()}
+function renderPeople(){var body=$('prows'); body.textContent='';
+ var q=state.q.toLowerCase(), latest={};
+ DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a});
+ var list=VISITS.filter(function(v){return !q||[v.name,v.ip,v.country,v.userAgent,device(v.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
+ list.forEach(function(v){var tr=el('tr'),la=latest[v.deviceId];
+  function cell(label,node){var td=el('td'); td.setAttribute('data-l',label); td.appendChild(typeof node==='string'?document.createTextNode(node):node); tr.appendChild(td)}
+  cell('Name',el('span','name',v.name||'(no name yet)'));
+  cell('Opens',el('span','badge b-pwa',String(v.count)));
+  cell('Last answer',la?el('span','badge '+(la.answer==='yes'?'b-yes':'b-no'),la.answer==='yes'?'Yes':'No'):'-');
+  var f=new Date(v.firstSeen),l=new Date(v.lastSeen);
+  var ls=el('div'); ls.appendChild(el('div','',l.toLocaleString())); ls.appendChild(el('div','muted',ago(l))); cell('Last opened',ls);
+  cell('First opened',f.toLocaleDateString());
+  cell('IP',el('span','mono',v.ip||'-'));
+  cell('Country',v.country||'-');
+  cell('Opened as',el('span','badge '+(v.standalone?'b-pwa':'b-web'),v.standalone?'Installed app':'Browser'));
+  var dv=el('span','muted',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
+  body.appendChild(tr)});
+ $('pempty').hidden=list.length>0}
 
-$('q').oninput=function(e){state.q=e.target.value;renderRows()};
+function render(){renderStats();renderPeople();renderHead();renderRows();$('upd').textContent='Updated '+new Date().toLocaleTimeString()}
+
+$('q').oninput=function(e){state.q=e.target.value;renderRows();renderPeople()};
 $('seg').onclick=function(e){var f=e.target.getAttribute('data-f'); if(!f)return; state.filter=f;
  Array.prototype.forEach.call($('seg').children,function(b){b.classList.toggle('on',b===e.target)}); renderRows()};
 $('refresh').onclick=function(){location.reload()};

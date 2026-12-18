@@ -196,7 +196,25 @@
         });
     };
 
+    // Counts every app open for this device (server keeps the total per person).
+    const trackVisit = () => {
+        try {
+            fetch('/api/visit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    deviceId,
+                    name: localStorage.getItem(NAME_KEY) || '',
+                    userAgent: navigator.userAgent,
+                    standalone: !!navigator.standalone
+                }),
+                keepalive: true
+            }).catch(() => {});
+        } catch (e) {}
+    };
+
     const start = () => {
+        trackVisit();
         setupToggle();
         if (isEnabled()) show();
     };
