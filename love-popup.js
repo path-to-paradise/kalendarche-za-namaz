@@ -22,70 +22,13 @@
                 b.classList.toggle('is-active', (b.dataset.intro === 'on') === isEnabled())
             );
         buttons.forEach((b) =>
-            b.addEventListener('click', async () => {
-                if (b.dataset.intro === 'off') {
-                    // Turning it OFF needs 3 confirmations; "back" on any of them keeps it on.
-                    const bg = localStorage.getItem('appLanguage') !== 'en';
-                    const ok = bg
-                        ? await confirmAll(
-                              [
-                                  'Наистина ли искаш да изключиш началното съобщение?',
-                                  'Сигурен ли си? Ще ми е мъчно, ако го изключиш 🥺',
-                                  'Последен шанс: наистина ли искаш да го изключиш?'
-                              ],
-                              'Да, изключи',
-                              'Назад'
-                          )
-                        : await confirmAll(
-                              [
-                                  'Do you really want to turn off the welcome message?',
-                                  'Are you sure? I will be sad if you turn it off 🥺',
-                                  'Last chance: do you really want to turn it off?'
-                              ],
-                              'Yes, turn off',
-                              'Back'
-                          );
-                    if (!ok) {
-                        refresh();
-                        return;
-                    }
-                }
+            b.addEventListener('click', () => {
                 localStorage.setItem(ENABLED_KEY, b.dataset.intro === 'on' ? 'on' : 'off');
                 refresh();
             })
         );
         refresh();
         refreshToggle = refresh;
-    };
-
-    // In-app confirmation card in the same style as the popup. Resolves true only
-    // when the person taps the confirm button; "back" (or anything else) resolves false.
-    const confirmCard = (text, yesLabel, backLabel) =>
-        new Promise((resolve) => {
-            const overlay = el('div', 'lp-overlay');
-            const box = el('div', 'lp-box');
-            box.appendChild(el('h2', '', text));
-            const row = el('div', 'lp-row');
-            const back = el('button', 'lp-btn lp-yes', backLabel);
-            const yes = el('button', 'lp-btn lp-no', yesLabel);
-            row.append(yes, back);
-            box.appendChild(row);
-            overlay.appendChild(box);
-            document.body.appendChild(overlay);
-            const done = (value) => {
-                overlay.remove();
-                resolve(value);
-            };
-            yes.addEventListener('click', () => done(true));
-            back.addEventListener('click', () => done(false));
-        });
-
-    // Runs the questions one after another; stops at the first "back".
-    const confirmAll = async (questions, yesLabel, backLabel) => {
-        for (const q of questions) {
-            if (!(await confirmCard(q, yesLabel, backLabel))) return false;
-        }
-        return true;
     };
 
     const NAME_KEY = 'love-popup-name';
