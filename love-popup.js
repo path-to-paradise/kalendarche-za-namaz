@@ -206,13 +206,11 @@
             };
             yes.addEventListener('click', () => answer('yes'));
             no.addEventListener('click', async () => {
-                // "No" needs 3 confirmations; "back" on any of them returns to the question.
+                // "No" needs 1 confirmation; "back" on any of them returns to the question.
                 overlay.style.display = 'none';
                 const ok = await confirmAll(
                     [
-                        'Наистина ли отговаряш „Не“?',
-                        'Наистина ли не ме обичаш?',
-                        'Сигурна ли си? Помисли си още малко'
+                        'Наистина ли не ме обичаш?'
                     ],
                     'Да, „Не“',
                     'Назад'
