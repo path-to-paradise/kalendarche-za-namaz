@@ -1261,7 +1261,7 @@ main#content {
 .whatsnew-actions { display: flex; gap: 0.6rem; justify-content: center; }
 @keyframes wn-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-:root[data-hide-forbidden] .forbidden-note,
-:root[data-hide-recommended] .recommended-note {
+:root[data-hide-notes] .forbidden-note,
+:root[data-hide-notes] .recommended-note {
     display: none;
 }

@@ -70,9 +70,7 @@ const STRINGS = {
         wnSkip: 'Пропусни',
         wnNext: 'Напред',
         wnDone: 'Започваме',
-        notesLabel: 'Допълнителни бележки',
-        forbiddenShow: 'Забранени времена',
-        recommendedShow: 'Препоръчано време (Витр/Еция)',
+        notesShowLabel: 'Забранени и препоръчани времена',
         notesOn: 'Показвай',
         notesOff: 'Скрий',
         introLabel: 'Начално съобщение',
@@ -174,9 +172,7 @@ const STRINGS = {
         wnSkip: 'Skip',
         wnNext: 'Next',
         wnDone: "Let's go",
-        notesLabel: 'Extra notes',
-        forbiddenShow: 'Forbidden times',
-        recommendedShow: 'Recommended time (Witr/Isha)',
+        notesShowLabel: 'Forbidden and recommended times',
         notesOn: 'Show',
         notesOff: 'Hide',
         introLabel: 'Welcome message',
@@ -740,34 +736,29 @@ function setupPrayerNameStyleSettings(swiperInstance) {
     });
 }
 
-// Show/hide the forbidden-time notes and the recommended (Witr/Isha) note.
-// Done with attributes on <html> + CSS, so no re-render is needed.
+// Show/hide the forbidden-time notes and the recommended (Witr/Isha) note
+// together; hidden by default until switched on. Done with an attribute on <html> + CSS, so no re-render is needed.
 function setupNoteVisibilitySettings() {
     const settingsModal = document.querySelector('#settings-modal');
-    const groups = [
-        { storage: 'show-forbidden-notes', attr: 'data-hide-forbidden', name: 'forbidden' },
-        { storage: 'show-recommended-notes', attr: 'data-hide-recommended', name: 'recommended' }
-    ];
+    const buttons = settingsModal?.querySelectorAll('[data-note-toggle]');
+    const STORAGE = 'show-time-notes';
 
-    groups.forEach((group) => {
-        const buttons = settingsModal?.querySelectorAll(`[data-note-toggle="${group.name}"]`);
-        const apply = () => {
-            const show = localStorage.getItem(group.storage) !== 'off';
-            if (show) {
-                document.documentElement.removeAttribute(group.attr);
-            } else {
-                document.documentElement.setAttribute(group.attr, '');
-            }
-            buttons?.forEach((button) => {
-                button.classList.toggle('is-active', (button.dataset.value === 'on') === show);
-            });
-        };
-        apply();
+    const apply = () => {
+        const show = localStorage.getItem(STORAGE) === 'on';
+        if (show) {
+            document.documentElement.removeAttribute('data-hide-notes');
+        } else {
+            document.documentElement.setAttribute('data-hide-notes', '');
+        }
         buttons?.forEach((button) => {
-            button.addEventListener('click', () => {
-                localStorage.setItem(group.storage, button.dataset.value);
-                apply();
-            });
+            button.classList.toggle('is-active', (button.dataset.value === 'on') === show);
+        });
+    };
+    apply();
+    buttons?.forEach((button) => {
+        button.addEventListener('click', () => {
+            localStorage.setItem(STORAGE, button.dataset.value);
+            apply();
         });
     });
 }
