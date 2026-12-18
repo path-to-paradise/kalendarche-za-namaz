@@ -1174,3 +1174,43 @@ main#content {
 .lp-link:active {
     background: rgba(var(--color-primary-rgb), 0.12);
 }
+
+/* Tasbih counter + what's-new */
+.tasbih-button {
+    right: auto;
+    left: calc(0.75rem + var(--safe-left, 0px));
+}
+.tasbih-card { text-align: center; }
+.tasbih-dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 12rem;
+    height: 12rem;
+    margin: 1rem auto 0.5rem;
+    border: none;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(var(--color-primary-rgb), 0.4);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    transition: transform 0.08s ease;
+}
+.tasbih-dot:active { transform: scale(0.94); }
+.tasbih-count { font-size: 3.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.modal__card p.tasbih-hint { color: var(--color-muted); font-size: 0.85rem; margin: 0.25rem 0 1rem; }
+.tasbih-reset {
+    padding: 0.55rem 1.4rem;
+    border: 2px solid var(--color-primary);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.tasbih-reset--primary { background: var(--color-primary); color: #fff; display: block; margin: 1rem auto 0; }
