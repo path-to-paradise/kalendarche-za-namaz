@@ -70,6 +70,11 @@ const STRINGS = {
         wnSkip: 'Пропусни',
         wnNext: 'Напред',
         wnDone: 'Започваме',
+        notesLabel: 'Допълнителни бележки',
+        forbiddenShow: 'Забранени времена',
+        recommendedShow: 'Препоръчано време (Витр/Еция)',
+        notesOn: 'Показвай',
+        notesOff: 'Скрий',
         introLabel: 'Начално съобщение',
         introOn: 'Включено',
         introOff: 'Изключено',
@@ -169,6 +174,11 @@ const STRINGS = {
         wnSkip: 'Skip',
         wnNext: 'Next',
         wnDone: "Let's go",
+        notesLabel: 'Extra notes',
+        forbiddenShow: 'Forbidden times',
+        recommendedShow: 'Recommended time (Witr/Isha)',
+        notesOn: 'Show',
+        notesOff: 'Hide',
         introLabel: 'Welcome message',
         introOn: 'On',
         introOff: 'Off',
@@ -730,6 +740,38 @@ function setupPrayerNameStyleSettings(swiperInstance) {
     });
 }
 
+// Show/hide the forbidden-time notes and the recommended (Witr/Isha) note.
+// Done with attributes on <html> + CSS, so no re-render is needed.
+function setupNoteVisibilitySettings() {
+    const settingsModal = document.querySelector('#settings-modal');
+    const groups = [
+        { storage: 'show-forbidden-notes', attr: 'data-hide-forbidden', name: 'forbidden' },
+        { storage: 'show-recommended-notes', attr: 'data-hide-recommended', name: 'recommended' }
+    ];
+
+    groups.forEach((group) => {
+        const buttons = settingsModal?.querySelectorAll(`[data-note-toggle="${group.name}"]`);
+        const apply = () => {
+            const show = localStorage.getItem(group.storage) !== 'off';
+            if (show) {
+                document.documentElement.removeAttribute(group.attr);
+            } else {
+                document.documentElement.setAttribute(group.attr, '');
+            }
+            buttons?.forEach((button) => {
+                button.classList.toggle('is-active', (button.dataset.value === 'on') === show);
+            });
+        };
+        apply();
+        buttons?.forEach((button) => {
+            button.addEventListener('click', () => {
+                localStorage.setItem(group.storage, button.dataset.value);
+                apply();
+            });
+        });
+    });
+}
+
 function setupLanguageSettings(swiperInstance) {
     const settingsModal = document.querySelector('#settings-modal');
     const languageButtons = settingsModal?.querySelectorAll('[data-language]');
@@ -811,6 +853,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     applyTranslations();
     setupInstallPrompt();
     setupThemeSettings();
+    setupNoteVisibilitySettings();
     setupForbiddenTimesInfo();
     setupRecommendedTimesInfo();
     setupCookieConsent();
@@ -1202,13 +1245,27 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
     nextCalendarDay.setDate(nextCalendarDay.getDate() + 1);
     const nextDayFajrDate = combineDateAndTime(nextCalendarDay, nextDayFajr);
 
+    // Solar noon (zenith) is, by definition, the midpoint between sunrise
+    // and sunset — no separate astronomical data needed. The window from
+    // zenith until Dhuhr begins is forbidden for voluntary prayer, except
+    // on Fridays (a recognised exception tied to Jumah).
+    const zenith = minutesToTimeString(
+        (timeStringToMinutes(sunrise) + timeStringToMinutes(maghrib)) / 2
+    );
+    const zenithNoteHtml = isFriday
+        ? ''
+        : getForbiddenNoteHtml(zenith, dhuhr, prayerNames.dhuhr);
+
     const fajrInterval = getIntervalAttrs(
         combineDateAndTime(fullDate, down),
         combineDateAndTime(fullDate, sunrise)
     );
+    // Duha ends when the forbidden zenith window begins; on Fridays that
+    // window doesn't apply, so it runs until Jumah/Dhuhr.
+    const duhaEnd = isFriday ? dhuhr : zenith;
     const duhaInterval = getIntervalAttrs(
         combineDateAndTime(fullDate, duha),
-        combineDateAndTime(fullDate, dhuhr)
+        combineDateAndTime(fullDate, duhaEnd)
     );
     const dhuhrInterval = getIntervalAttrs(
         combineDateAndTime(fullDate, dhuhr),
@@ -1226,17 +1283,6 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
         combineDateAndTime(fullDate, isha),
         nextDayFajrDate
     );
-
-    // Solar noon (zenith) is, by definition, the midpoint between sunrise
-    // and sunset — no separate astronomical data needed. The window from
-    // zenith until Dhuhr begins is forbidden for voluntary prayer, except
-    // on Fridays (a recognised exception tied to Jumah).
-    const zenith = minutesToTimeString(
-        (timeStringToMinutes(sunrise) + timeStringToMinutes(maghrib)) / 2
-    );
-    const zenithNoteHtml = isFriday
-        ? ''
-        : getForbiddenNoteHtml(zenith, dhuhr, prayerNames.dhuhr);
 
     return `
     <div class="swiper-slide">
@@ -1258,7 +1304,7 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
                 </div>
                 <div class="prayer prayer--voluntary"${duhaInterval}>
                     <span class="name">${getIconBadge(PRAYER_ICONS.duha)}${prayerNames.duha}${nowBadgeHtml}</span>
-                    ${getTimeRangeHtml(duha, dhuhr)}
+                    ${getTimeRangeHtml(duha, duhaEnd)}
                 </div>
                 ${zenithNoteHtml}
                 <div class="prayer${isFriday ? ' prayer--jumah' : ''}"${dhuhrInterval}>
