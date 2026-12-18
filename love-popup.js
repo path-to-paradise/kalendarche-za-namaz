@@ -205,19 +205,7 @@
                 }
             };
             yes.addEventListener('click', () => answer('yes'));
-            no.addEventListener('click', async () => {
-                // "No" needs 1 confirmation; "back" on any of them returns to the question.
-                overlay.style.display = 'none';
-                const ok = await confirmAll(
-                    [
-                        'Наистина ли не ме обичаш?'
-                    ],
-                    'Да, „Не“',
-                    'Назад'
-                );
-                overlay.style.display = '';
-                if (ok) answer('no');
-            });
+            no.addEventListener('click', () => answer('no'));
         };
 
         const savedName = localStorage.getItem(NAME_KEY);
