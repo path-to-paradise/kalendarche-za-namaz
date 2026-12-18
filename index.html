@@ -140,6 +140,11 @@
                             <circle cx="12" cy="5" r="2" /><circle cx="18" cy="9" r="2" /><circle cx="18" cy="16" r="2" /><circle cx="12" cy="20" r="2" /><circle cx="6" cy="16" r="2" /><circle cx="6" cy="9" r="2" />
                         </svg>
                     </button>
+                    <button id="qibla-button" class="settings-button" type="button" data-i18n-aria="qiblaAriaLabel" aria-label="Кибла">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" />
+                        </svg>
+                    </button>
                     <button
                         id="settings-button"
                         class="settings-button"
@@ -353,6 +358,34 @@
                     </button>
                     <p class="tasbih-hint" data-i18n="tasbihHint">Докосни кръга, за да броиш</p>
                     <button id="tasbih-reset" class="tasbih-reset" type="button" data-i18n="tasbihReset">Нулиране</button>
+                </div>
+            </div>
+            <div id="qibla-page" class="tasbih-page" hidden>
+                <div class="tasbih-page__bar">
+                    <button class="tasbih-back" type="button" data-i18n-aria="tasbihBack" aria-label="Към календара"><span aria-hidden="true">&#8592;</span> <span data-i18n="tasbihBack">Към календара</span></button>
+                    <h2 data-i18n="qiblaTitle">Кибла</h2>
+                </div>
+                <div class="tasbih-page__body">
+                    <div id="qibla-start" class="qibla-start">
+                        <div class="whatsnew-emoji">&#128331;</div>
+                        <p data-i18n="qiblaIntro">Разреши споделяне на местоположението, за да ти покажем накъде е Кааба. Местоположението остава само на твоето устройство.</p>
+                        <button id="qibla-allow" class="tasbih-reset tasbih-reset--primary" type="button" data-i18n="qiblaAllow">Покажи посоката към Кааба</button>
+                    </div>
+                    <div id="qibla-compass" class="qibla-compass" hidden>
+                        <div class="qibla-wrap">
+                            <div class="qibla-pointer"></div>
+                            <div id="qibla-dial" class="qibla-dial">
+                                <span class="qibla-n">N</span>
+                                <span class="qibla-e">E</span>
+                                <span class="qibla-s">S</span>
+                                <span class="qibla-w">W</span>
+                                <div id="qibla-needle" class="qibla-needle"><span>&#128331;</span></div>
+                            </div>
+                        </div>
+                        <p id="qibla-status" class="qibla-status"></p>
+                        <p id="qibla-info" class="tasbih-hint"></p>
+                    </div>
+                    <p id="qibla-error" class="tasbih-hint" hidden></p>
                 </div>
             </div>
             <div id="whatsnew-modal" class="modal" hidden>
@@ -627,6 +660,7 @@
         </div>
         <script src="./app.js"></script>
         <script src="./tasbih.js"></script>
+        <script src="./qibla.js"></script>
         <script src="./love-popup.js"></script>
     </body>
 </html>

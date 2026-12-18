@@ -74,6 +74,17 @@ const STRINGS = {
         notesShowLabel: 'Забранени и препоръчани времена',
         notesOn: 'Показвай',
         notesOff: 'Скрий',
+        qiblaAriaLabel: 'Кибла',
+        qiblaTitle: 'Кибла',
+        qiblaIntro: 'Разреши споделяне на местоположението, за да ти покажем накъде е Кааба. Местоположението остава само на твоето устройство.',
+        qiblaAllow: 'Покажи посоката към Кааба',
+        qiblaLocating: 'Намиране на местоположението…',
+        qiblaDenied: 'Нямаме достъп до местоположението. Разреши го в настройките на браузъра и опитай пак.',
+        qiblaUnavailable: 'Това устройство не поддържа определяне на местоположението.',
+        qiblaAligned: '✓ Правилна посока – Кааба е пред теб',
+        qiblaTurn: 'Завърти телефона, докато 🕋 стигне до стрелката горе',
+        qiblaNoCompass: 'Компасът не е наличен. Посока към Кааба от Север:',
+        qiblaInfo: (deg, km) => `Посока: ${deg}° от Север · разстояние ≈ ${km} км`,
         introLabel: 'Начално съобщение',
         introOn: 'Включено',
         introOff: 'Изключено',
@@ -177,6 +188,17 @@ const STRINGS = {
         notesShowLabel: 'Forbidden and recommended times',
         notesOn: 'Show',
         notesOff: 'Hide',
+        qiblaAriaLabel: 'Qibla',
+        qiblaTitle: 'Qibla',
+        qiblaIntro: 'Allow location sharing so we can show you where the Kaaba is. Your location stays on your device.',
+        qiblaAllow: 'Show direction to the Kaaba',
+        qiblaLocating: 'Finding your location…',
+        qiblaDenied: 'We cannot access your location. Allow it in your browser settings and try again.',
+        qiblaUnavailable: 'This device does not support location.',
+        qiblaAligned: '✓ Correct direction – the Kaaba is ahead of you',
+        qiblaTurn: 'Turn your phone until 🕋 reaches the arrow at the top',
+        qiblaNoCompass: 'Compass not available. Direction to the Kaaba from North:',
+        qiblaInfo: (deg, km) => `Bearing: ${deg}° from North · distance ≈ ${km} km`,
         introLabel: 'Welcome message',
         introOn: 'On',
         introOff: 'Off',
@@ -638,6 +660,13 @@ function setupRecommendedTimesInfo() {
     });
 }
 
+// Lets other scripts (love-popup.js, on tracked devices) log what the person does.
+function trackEvent(type, detail) {
+    document.dispatchEvent(
+        new CustomEvent('app-track', { detail: { type, detail: detail || '' } })
+    );
+}
+
 function setupThemeSettings() {
     const settingsButton = document.querySelector('#settings-button');
     const settingsModal = document.querySelector('#settings-modal');
@@ -670,6 +699,7 @@ function setupThemeSettings() {
     updateActiveButtons();
 
     settingsButton?.addEventListener('click', () => {
+        trackEvent('settings_open');
         settingsModal.hidden = false;
     });
     closeButton?.addEventListener('click', () => {
@@ -685,6 +715,7 @@ function setupThemeSettings() {
         button.addEventListener('click', () => {
             themeMode = button.dataset.themeMode;
             localStorage.setItem(THEME_MODE_STORAGE_KEY, themeMode);
+            trackEvent('setting_change', 'theme = ' + themeMode);
             applyThemeMode(themeMode);
             updateActiveButtons();
         });
@@ -694,6 +725,7 @@ function setupThemeSettings() {
         button.addEventListener('click', () => {
             colorTheme = button.dataset.colorThemeOption;
             localStorage.setItem(COLOR_THEME_STORAGE_KEY, colorTheme);
+            trackEvent('setting_change', 'color = ' + colorTheme);
             applyColorTheme(colorTheme);
             updateActiveButtons();
         });
@@ -732,6 +764,7 @@ function setupPrayerNameStyleSettings(swiperInstance) {
         button.addEventListener('click', () => {
             nameStyle = button.dataset.prayerNameStyle;
             localStorage.setItem(PRAYER_NAME_STYLE_STORAGE_KEY, nameStyle);
+            trackEvent('setting_change', 'prayer names = ' + nameStyle);
             updateActiveButtons();
             rerenderSlides(swiperInstance);
         });
@@ -760,6 +793,7 @@ function setupNoteVisibilitySettings() {
     buttons?.forEach((button) => {
         button.addEventListener('click', () => {
             localStorage.setItem(STORAGE, button.dataset.value);
+            trackEvent('setting_change', 'forbidden/recommended notes = ' + (button.dataset.value === 'on' ? 'shown' : 'hidden'));
             apply();
         });
     });
@@ -786,6 +820,7 @@ function setupLanguageSettings(swiperInstance) {
         button.addEventListener('click', () => {
             language = button.dataset.language;
             localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+            trackEvent('setting_change', 'language = ' + language);
             applyTranslations();
             updateActiveButtons();
             rerenderSlides(swiperInstance);
@@ -904,6 +939,7 @@ async function changeTimeToSelectedCity(event, swiperInstance) {
     const element = event.target;
     const selectedCity = element.options[element.selectedIndex].value;
     localStorage.setItem('selectedCity', selectedCity);
+    trackEvent('setting_change', 'city = ' + selectedCity);
 
     currentPrayerTimeTable = await getTimeForSelectedCity(selectedCity);
     rerenderSlides(swiperInstance);

@@ -1,7 +1,18 @@
 // Worker entry: handles /api/* and lets everything else fall through to static assets.
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
 const VISIT_PREFIX = 'visit:';
-const EVENT_TYPES = ['hide_button', 'settings_off', 'settings_on'];
+const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
+const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset'];
+
+// Keeps only a small flat map of short strings (the person's current app settings).
+function cleanSettings(x) {
+    const out = {};
+    if (!x || typeof x !== 'object') return out;
+    for (const k of Object.keys(x).slice(0, 20)) {
+        out[String(k).slice(0, 30)] = String(x[k]).slice(0, 40);
+    }
+    return out;
+}
 const VALID_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 export default {
@@ -76,7 +87,8 @@ export default {
                 opens: [...prevOpens, { t: now, ip }].slice(-5000),
                 // Logged on every open, even when the welcome popup is switched off.
                 popupOff: typeof b.popupOff === 'boolean' ? b.popupOff : !!old.popupOff,
-                events: old.events || []
+                events: old.events || [],
+                settings: b.settings ? cleanSettings(b.settings) : old.settings || {}
             };
             await env.ANSWERS.put(key, JSON.stringify(rec));
             return Response.json({ ok: true });
@@ -106,8 +118,12 @@ export default {
                 opens: []
             };
             if (b.name) rec.name = String(b.name).slice(0, 60);
-            rec.popupOff = type === 'hide_button' || type === 'settings_off';
-            rec.events = [...(rec.events || []), { t: now, type, ip: request.headers.get('CF-Connecting-IP') || '' }].slice(-200);
+            if (POPUP_EVENTS.includes(type)) rec.popupOff = type === 'hide_button' || type === 'settings_off';
+            if (b.settings) rec.settings = cleanSettings(b.settings);
+            rec.events = [
+                ...(rec.events || []),
+                { t: now, type, detail: String(b.detail || '').slice(0, 100), ip: request.headers.get('CF-Connecting-IP') || '' }
+            ].slice(-400);
             await env.ANSWERS.put(key, JSON.stringify(rec));
             return Response.json({ ok: true });
         }
@@ -285,7 +301,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -381,7 +397,7 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
-var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings'};
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih'};
 function popupCell(v){
  var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).slice().reverse(), open=false;
  box.appendChild(el('span','badge '+(off?'b-no':'b-pwa'),off?'Off':'On'));
@@ -391,6 +407,26 @@ function popupCell(v){
   tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=1}
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
+
+function logCell(v,types,summary){
+ var box=el('div','opens'), log=(v.events||[]).filter(function(e){return types.indexOf(e.type)>-1}).reverse(), open=false;
+ if(summary){var sm=summary(log); if(sm)box.appendChild(sm)}
+ if(!log.length){box.appendChild(el('span','muted','Never')); return box}
+ var list=el('div'), tog=el('button','otoggle');
+ function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
+  (open?log:log.slice(0,3)).forEach(function(e){list.appendChild(el('div','oline',new Date(e.t).toLocaleString()+' \u2013 '+(EVENT_LABELS[e.type]||e.type)+(e.detail?': '+e.detail:'')))});
+  tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=3}
+ tog.onclick=function(){open=!open;draw()};
+ draw(); box.appendChild(list); box.appendChild(tog); return box}
+function tasbihCell(v){return logCell(v,['tasbih_open','tasbih_count','tasbih_reset'],function(log){
+ var opens=log.filter(function(e){return e.type==='tasbih_open'}).length, c=(v.settings||{}).tasbihCount;
+ return el('div','',(opens?'Opened '+opens+'x':'')+(c!==undefined?(opens?' \u00B7 ':'')+'count now '+c:''))})}
+var SETTING_NAMES={theme:'Theme',color:'Color',prayerNames:'Prayer names',language:'Language',city:'City',notes:'Forbidden/recommended notes',welcomePopup:'Welcome popup'};
+function settingsCell(v){return logCell(v,['settings_open','setting_change'],function(log){
+ var box=el('div'), s=v.settings||{}, opens=log.filter(function(e){return e.type==='settings_open'}).length;
+ box.appendChild(el('div','',opens?'Opened Settings '+opens+'x':'Settings not opened'));
+ Object.keys(SETTING_NAMES).forEach(function(k){if(s[k]!==undefined&&s[k]!=='')box.appendChild(el('div','muted',SETTING_NAMES[k]+': '+s[k]))});
+ return box})}
 
 function renderPeople(){var body=$('prows'); body.textContent='';
  var q=state.q.toLowerCase(), latest={}, tally={};
@@ -419,6 +455,8 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   var dv=el('span','muted',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
   cell('App opens',opensCell(v));
   cell('Welcome popup',popupCell(v));
+  cell('Tasbih',tasbihCell(v));
+  cell('Settings',settingsCell(v));
   body.appendChild(tr)});
  $('pempty').hidden=all.length>0}
 

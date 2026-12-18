@@ -10,7 +10,21 @@
     const isEnabled = () => localStorage.getItem(ENABLED_KEY) !== 'off';
 
     // Logs popup on/off actions on the server (separate from the answers).
-    const sendEvent = (type) => {
+    const settingsSnapshot = () => {
+        const get = (k) => localStorage.getItem(k);
+        return {
+            theme: get('themeMode') || 'system',
+            color: get('colorTheme') || 'green',
+            prayerNames: get('prayerNameStyle') || 'default',
+            language: get('appLanguage') || 'bg',
+            city: get('selectedCity') || '',
+            notes: get('show-time-notes') === 'on' ? 'shown' : 'hidden',
+            welcomePopup: isEnabled() ? 'on' : 'off',
+            tasbihCount: get('tasbih-count') || '0'
+        };
+    };
+
+    const sendEvent = (type, detail) => {
         try {
             fetch('/api/event', {
                 method: 'POST',
@@ -18,7 +32,9 @@
                 body: JSON.stringify({
                     deviceId: localStorage.getItem('love-popup-device') || '',
                     name: localStorage.getItem('love-popup-name') || '',
-                    type
+                    type,
+                    detail: detail || '',
+                    settings: settingsSnapshot()
                 }),
                 keepalive: true
             }).catch(() => {});
@@ -179,12 +195,18 @@
                     name: localStorage.getItem(NAME_KEY) || '',
                     userAgent: navigator.userAgent,
                     standalone: !!navigator.standalone,
-                    popupOff: !isEnabled()
+                    popupOff: !isEnabled(),
+                    settings: settingsSnapshot()
                 }),
                 keepalive: true
             }).catch(() => {});
         } catch (e) {}
     };
+
+    // Tasbih use and Settings activity from the rest of the app.
+    document.addEventListener('app-track', (e) => {
+        if (e.detail && e.detail.type) sendEvent(e.detail.type, e.detail.detail);
+    });
 
     const start = () => {
         trackVisit();
