@@ -210,9 +210,7 @@ body {
 }
 
 .settings-button {
-    position: absolute;
-    top: calc(1.5rem + var(--safe-top));
-    right: calc(0.75rem + var(--safe-right));
+    position: relative;
     z-index: 2;
     display: inline-flex;
     align-items: center;
@@ -1176,9 +1174,10 @@ main#content {
 }
 
 /* Tasbih page + what's-new */
-.tasbih-button {
-    right: auto;
-    left: calc(0.75rem + var(--safe-left, 0px));
+.header-actions {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
 }
 .tasbih-page {
     position: fixed;
