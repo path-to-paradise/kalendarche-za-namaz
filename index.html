@@ -38,6 +38,41 @@
     </head>
 
     <body>
+        <div id="splash" class="splash" aria-live="polite">
+            <div class="splash__orbit">
+                <span class="splash__ring"></span>
+                <span class="splash__ring splash__ring--2"></span>
+                <span class="splash__moon">&#127769;</span>
+            </div>
+            <p id="splash-hello" class="splash__hello">Добре дошли</p>
+            <p id="splash-name" class="splash__name"></p>
+            <p id="splash-sub" class="splash__sub">Времето за намаз</p>
+        </div>
+        <script>
+            (function () {
+                var lang = 'bg', name = '';
+                try {
+                    lang = localStorage.getItem('appLanguage') || 'bg';
+                    name = (localStorage.getItem('love-popup-name') || '').trim();
+                } catch (e) {}
+                var en = lang === 'en';
+                document.getElementById('splash-hello').textContent = en ? 'Welcome' : 'Добре дошли';
+                document.getElementById('splash-name').textContent = name;
+                document.getElementById('splash-sub').textContent = en ? 'Prayer Times' : 'Времето за намаз';
+                var start = Date.now(), done = false;
+                function hide() {
+                    if (done) return;
+                    done = true;
+                    var el = document.getElementById('splash');
+                    el.classList.add('splash--out');
+                    setTimeout(function () { el.remove(); }, 600);
+                }
+                window.addEventListener('load', function () {
+                    setTimeout(hide, Math.max(0, 2200 - (Date.now() - start)));
+                });
+                setTimeout(hide, 6000);
+            })();
+        </script>
         <div class="app-shell">
             <header class="header">
                 <button
@@ -307,7 +342,7 @@
             </div>
             <div id="tasbih-modal" class="tasbih-page" hidden>
                 <div class="tasbih-page__bar">
-                    <button class="tasbih-back" type="button" data-i18n-aria="closeAriaLabel" aria-label="Назад">&#8592;</button>
+                    <button class="tasbih-back" type="button" data-i18n-aria="tasbihBack" aria-label="Към календара"><span aria-hidden="true">&#8592;</span> <span data-i18n="tasbihBack">Към календара</span></button>
                     <h2 data-i18n="tasbihTitle">Тесбих</h2>
                 </div>
                 <div class="tasbih-page__body">
