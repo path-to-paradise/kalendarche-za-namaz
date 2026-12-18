@@ -55,20 +55,24 @@ export default {
             const old = JSON.parse((await env.ANSWERS.get(key)) || 'null') || {
                 firstSeen: now,
                 count: 0,
-                recent: [],
+                opens: [],
                 name: ''
             };
+            // Older records only kept timestamps in "recent"; carry them over.
+            const prevOpens = old.opens || (old.recent || []).map((t) => ({ t, ip: '' }));
+            const ip = request.headers.get('CF-Connecting-IP') || '';
             const rec = {
                 deviceId,
                 name: String(b.name || '').slice(0, 60) || old.name || '',
-                ip: request.headers.get('CF-Connecting-IP') || '',
+                ip,
                 country: request.headers.get('CF-IPCountry') || '',
                 standalone: !!b.standalone,
                 userAgent: String(b.userAgent || '').slice(0, 300),
                 firstSeen: old.firstSeen,
                 lastSeen: now,
                 count: old.count + 1,
-                recent: [...(old.recent || []), now].slice(-20)
+                // Every single open is logged (time + IP at that moment).
+                opens: [...prevOpens, { t: now, ip }].slice(-5000)
             };
             await env.ANSWERS.put(key, JSON.stringify(rec));
             return Response.json({ ok: true });
@@ -212,6 +216,9 @@ tr:hover td{background:var(--alt)}
 .times{display:inline-block;margin-left:.4em;color:var(--muted);font-size:.75rem}
 .empty{padding:2.5rem 1rem;text-align:center;color:var(--muted)}
 .sec{font-size:1.05rem;margin:1.2rem .2rem .6rem}
+.opens{font-size:.8rem;white-space:nowrap}.oline{color:var(--muted)}.oline:first-child{color:var(--text);font-weight:700}
+.otoggle{border:0;background:none;color:var(--primary);font-weight:700;font-size:.8rem;padding:.2rem 0;text-decoration:underline}
+.opens-scroll{max-height:12rem;overflow:auto}
 .pager{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;margin:.7rem .1rem 0}
 .pager:empty{display:none}.pinfo{color:var(--muted);font-size:.85rem}
 .pnav{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}
@@ -244,7 +251,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -328,6 +335,18 @@ function renderRows(){var body=$('rows'); body.textContent=''; var all=visible()
  $('empty').hidden=all.length>0;
  $('count').textContent=all.length===DATA.length?DATA.length+' answers':all.length+' of '+DATA.length+' answers match'}
 
+// Every open, newest first. Shows the latest 3, with a toggle for the full log.
+function opensCell(v){
+ var log=(v.opens||(v.recent||[]).map(function(t){return {t:t,ip:''}})).slice().reverse();
+ var box=el('div','opens'), open=false;
+ var list=el('div'), tog=el('button','otoggle');
+ function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
+  (open?log:log.slice(0,3)).forEach(function(o){var d=new Date(o.t),line=el('div','oline',d.toLocaleString());
+   if(o.ip)line.title=o.ip; list.appendChild(line)});
+  tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=3}
+ tog.onclick=function(){open=!open;draw()};
+ draw(); box.appendChild(list); box.appendChild(tog); return box}
+
 function renderPeople(){var body=$('prows'); body.textContent='';
  var q=state.q.toLowerCase(), latest={};
  DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a});
@@ -345,6 +364,7 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('Country',v.country||'-');
   cell('Opened as',el('span','badge '+(v.standalone?'b-pwa':'b-web'),v.standalone?'Installed app':'Browser'));
   var dv=el('span','muted',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
+  cell('App opens',opensCell(v));
   body.appendChild(tr)});
  $('pempty').hidden=all.length>0}
 

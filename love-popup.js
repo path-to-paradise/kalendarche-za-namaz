@@ -160,7 +160,7 @@
             const no = el('button', 'lp-btn lp-no', 'Не');
             row.append(yes, no);
             box.appendChild(row);
-            const later = el('button', 'lp-link', 'Не ми показвай това съобщение днес повече');
+            const later = el('button', 'lp-link', 'Не ми показвай това съобщение повече');
             later.addEventListener('click', () => {
                 localStorage.setItem(SNOOZE_KEY, todayStr());
                 overlay.remove();
