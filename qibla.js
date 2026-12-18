@@ -14,6 +14,7 @@
     var statusEl = document.getElementById('qibla-status');
     var infoEl = document.getElementById('qibla-info');
     var errorEl = document.getElementById('qibla-error');
+    var enableBtn = document.getElementById('qibla-enable');
 
     var qibla = null; // bearing to the Kaaba, degrees from true north
     var rotation = 0;
@@ -52,19 +53,44 @@
         wasAligned = aligned;
     }
 
+    // Heading (degrees clockwise from north) the TOP of the phone points to.
+    // Held flat (normal compass use) this is simply 360 - alpha; held upright the
+    // phone is aimed with its back, so use the tilt-compensated formula instead.
+    function headingFromAngles(alpha, beta, gamma) {
+        var a = rad(alpha), b = rad(beta), g = rad(gamma);
+        var flatness = Math.cos(b) * Math.cos(g);
+        if (flatness > 0.7) return (360 - alpha + 360) % 360;
+        var cA = Math.cos(a), sA = Math.sin(a), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+        var rA = -cA * sG - sA * sB * cG;
+        var rB = -sA * sG + cA * sB * cG;
+        var h = Math.atan(rA / rB);
+        if (rB < 0) h += Math.PI; else if (rA < 0) h += 2 * Math.PI;
+        return h * 180 / Math.PI;
+    }
+
+    var gotHeading = false;
     function onOrientation(e) {
         var heading = null;
         if (typeof e.webkitCompassHeading === 'number') {
             heading = e.webkitCompassHeading; // iOS
-        } else if (e.absolute && typeof e.alpha === 'number') {
-            heading = (360 - e.alpha) % 360; // Android
+        } else if (typeof e.alpha === 'number') {
+            if (typeof e.beta === 'number' && typeof e.gamma === 'number') {
+                heading = headingFromAngles(e.alpha, e.beta, e.gamma);
+            } else {
+                heading = (360 - e.alpha) % 360;
+            }
         }
-        if (heading !== null) setHeading(heading);
+        if (heading !== null && qibla !== null) {
+            gotHeading = true;
+            enableBtn.hidden = true;
+            setHeading(heading);
+        }
     }
 
     function listen() {
         if (listening) return;
         listening = true;
+        // Prefer the absolute (north-referenced) event; fall back to the plain one.
         if ('ondeviceorientationabsolute' in window) {
             window.addEventListener('deviceorientationabsolute', onOrientation, true);
         } else {
@@ -72,14 +98,17 @@
         }
     }
 
-    function startCompass() {
-        // iOS asks for motion permission and needs it inside a tap handler.
+    // iOS only lets the page read the compass after permission asked from inside a tap.
+    function requestSensors() {
         var DOE = window.DeviceOrientationEvent;
         if (DOE && typeof DOE.requestPermission === 'function') {
-            DOE.requestPermission().then(function (r) { if (r === 'granted') listen(); }).catch(function () {});
-        } else {
-            listen();
+            return DOE.requestPermission().then(function (r) {
+                if (r === 'granted') { listen(); return true; }
+                return false;
+            }).catch(function () { return false; });
         }
+        listen();
+        return Promise.resolve(true);
     }
 
     function onPosition(pos) {
@@ -100,14 +129,23 @@
         startBox.hidden = true;
         errorEl.hidden = true;
         compass.hidden = false;
-        startCompass();
+        // Android/desktop start listening right away; iOS waits for the button below.
+        var DOE = window.DeviceOrientationEvent;
+        if (!(DOE && typeof DOE.requestPermission === 'function')) listen();
         setTimeout(function () {
-            if (!listening || rotation === 0) {
-                // no heading arrived: keep the static view and explain it
-                if (rotation === 0 && !wasAligned) statusEl.textContent = t().qiblaNoCompass + ' ' + deg + '°';
+            if (!gotHeading) {
+                var needsTap = DOE && typeof DOE.requestPermission === 'function';
+                enableBtn.hidden = !needsTap;
+                statusEl.textContent = t().qiblaNoCompass + ' ' + deg + '\u00B0';
             }
         }, 2500);
     }
+
+    enableBtn.addEventListener('click', function () {
+        requestSensors().then(function (ok) {
+            if (!ok) statusEl.textContent = t().qiblaCompassDenied;
+        });
+    });
 
     allowBtn.addEventListener('click', function () {
         errorEl.hidden = true;
@@ -115,6 +153,7 @@
             showError(t().qiblaUnavailable);
             return;
         }
+        requestSensors(); // must be called straight from the tap (iOS)
         allowBtn.disabled = true;
         allowBtn.textContent = t().qiblaLocating;
         navigator.geolocation.getCurrentPosition(
