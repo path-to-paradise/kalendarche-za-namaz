@@ -2,8 +2,8 @@
     // Server that records the answers (server/server.js). Same origin by default.
     const API_URL = '/api/answer';
 
+    // The popup is iPhone-only; usage tracking below runs on every device.
     const isIphone = /iPhone|iPod/.test(navigator.userAgent);
-    if (!isIphone) return;
 
     const SHOW_MS = 5500; // how long the hearts / sad faces / message stay on screen
     const ENABLED_KEY = 'love-popup-enabled'; // 'off' disables the popup (Settings -> Welcome message)
@@ -19,7 +19,7 @@
             language: get('appLanguage') || 'bg',
             city: get('selectedCity') || '',
             notes: get('show-time-notes') === 'on' ? 'shown' : 'hidden',
-            welcomePopup: isEnabled() ? 'on' : 'off',
+            welcomePopup: isIphone ? (isEnabled() ? 'on' : 'off') : 'n/a',
             tasbihCount: get('tasbih-count') || '0'
         };
     };
@@ -195,7 +195,8 @@
                     name: localStorage.getItem(NAME_KEY) || '',
                     userAgent: navigator.userAgent,
                     standalone: !!navigator.standalone,
-                    popupOff: !isEnabled(),
+                    hasPopup: isIphone,
+                    popupOff: isIphone ? !isEnabled() : false,
                     settings: settingsSnapshot()
                 }),
                 keepalive: true
@@ -210,6 +211,7 @@
 
     const start = () => {
         trackVisit();
+        if (!isIphone) return;
         setupToggle();
         if (isEnabled()) show();
     };

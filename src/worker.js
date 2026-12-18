@@ -87,6 +87,7 @@ export default {
                 opens: [...prevOpens, { t: now, ip }].slice(-5000),
                 // Logged on every open, even when the welcome popup is switched off.
                 popupOff: typeof b.popupOff === 'boolean' ? b.popupOff : !!old.popupOff,
+                hasPopup: typeof b.hasPopup === 'boolean' ? b.hasPopup : old.hasPopup,
                 events: old.events || [],
                 settings: b.settings ? cleanSettings(b.settings) : old.settings || {}
             };
@@ -400,6 +401,7 @@ function opensCell(v){
 var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla'};
 function popupCell(v){
  var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).slice().reverse(), open=false;
+ if(v.hasPopup===false){box.appendChild(el('span','muted','n/a (iPhone only)')); return box}
  box.appendChild(el('span','badge '+(off?'b-no':'b-pwa'),off?'Off':'On'));
  var list=el('div'), tog=el('button','otoggle');
  function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
