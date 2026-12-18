@@ -9,13 +9,7 @@
     const ENABLED_KEY = 'love-popup-enabled'; // 'off' disables the popup (Settings -> Welcome message)
     const isEnabled = () => localStorage.getItem(ENABLED_KEY) !== 'off';
 
-    // "Don't show this again today": remembers today's local date.
-    const SNOOZE_KEY = 'love-popup-snooze';
-    const todayStr = () => {
-        const d = new Date();
-        return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
-    };
-    const isSnoozed = () => localStorage.getItem(SNOOZE_KEY) === todayStr();
+    let refreshToggle = () => {}; // keeps the Settings switch in sync when the popup is hidden from its own button
 
     // Settings toggle (only shown on iPhone, where the popup exists)
     const setupToggle = () => {
@@ -61,6 +55,7 @@
             })
         );
         refresh();
+        refreshToggle = refresh;
     };
 
     // In-app confirmation card in the same style as the popup. Resolves true only
@@ -162,7 +157,9 @@
             box.appendChild(row);
             const later = el('button', 'lp-link', 'Не ми показвай това съобщение повече');
             later.addEventListener('click', () => {
-                localStorage.setItem(SNOOZE_KEY, todayStr());
+                // Same switch as Settings -> Welcome message: stays off until turned back on there.
+                localStorage.setItem(ENABLED_KEY, 'off');
+                refreshToggle();
                 overlay.remove();
             });
             box.appendChild(later);
@@ -230,7 +227,7 @@
     const start = () => {
         trackVisit();
         setupToggle();
-        if (isEnabled() && !isSnoozed()) show();
+        if (isEnabled()) show();
     };
 
     if (document.readyState === 'loading') {
