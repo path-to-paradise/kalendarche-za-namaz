@@ -1153,3 +1153,18 @@ main#content {
     font-weight: 700;
     text-align: center;
 }
+
+.lp-link {
+    display: block;
+    width: 100%;
+    margin-top: 0.9rem;
+    padding: 0.4em 0.5em;
+    border: none;
+    background: none;
+    color: var(--color-muted);
+    font-family: inherit;
+    font-size: 0.85rem;
+    text-decoration: underline;
+    cursor: pointer;
+    touch-action: manipulation;
+}

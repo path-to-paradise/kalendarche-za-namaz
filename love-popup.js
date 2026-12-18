@@ -9,6 +9,14 @@
     const ENABLED_KEY = 'love-popup-enabled'; // 'off' disables the popup (Settings -> Welcome message)
     const isEnabled = () => localStorage.getItem(ENABLED_KEY) !== 'off';
 
+    // "Don't show this again today": remembers today's local date.
+    const SNOOZE_KEY = 'love-popup-snooze';
+    const todayStr = () => {
+        const d = new Date();
+        return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    };
+    const isSnoozed = () => localStorage.getItem(SNOOZE_KEY) === todayStr();
+
     // Settings toggle (only shown on iPhone, where the popup exists)
     const setupToggle = () => {
         const wrap = document.querySelector('#intro-setting');
@@ -152,6 +160,12 @@
             const no = el('button', 'lp-btn lp-no', 'Не');
             row.append(yes, no);
             box.appendChild(row);
+            const later = el('button', 'lp-link', 'Не ми показвай това съобщение днес повече');
+            later.addEventListener('click', () => {
+                localStorage.setItem(SNOOZE_KEY, todayStr());
+                overlay.remove();
+            });
+            box.appendChild(later);
 
             const answer = (value) => {
                 send(value, name);
@@ -216,7 +230,7 @@
     const start = () => {
         trackVisit();
         setupToggle();
-        if (isEnabled()) show();
+        if (isEnabled() && !isSnoozed()) show();
     };
 
     if (document.readyState === 'loading') {
