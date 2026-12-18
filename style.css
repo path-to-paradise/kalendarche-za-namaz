@@ -211,18 +211,18 @@ body {
 
 .settings-button {
     position: absolute;
-    top: calc(0.75rem + var(--safe-top));
+    top: calc(1.5rem + var(--safe-top));
     right: calc(0.75rem + var(--safe-right));
     z-index: 2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.3em;
-    height: 2.3em;
+    width: 3em;
+    height: 3em;
     padding: 0;
-    border: none;
+    border: 2px solid rgba(255, 255, 255, 0.55);
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.28);
     color: #fff;
     cursor: pointer;
     touch-action: manipulation;
@@ -233,8 +233,8 @@ body {
 }
 
 .settings-button svg {
-    width: 1.2em;
-    height: 1.2em;
+    width: 1.7em;
+    height: 1.7em;
 }
 
 .modal {
@@ -1175,35 +1175,72 @@ main#content {
     background: rgba(var(--color-primary-rgb), 0.12);
 }
 
-/* Tasbih counter + what's-new */
+/* Tasbih page + what's-new */
 .tasbih-button {
     right: auto;
     left: calc(0.75rem + var(--safe-left, 0px));
 }
-.tasbih-card { text-align: center; }
+.tasbih-page {
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-bg);
+    color: var(--color-text);
+}
+.tasbih-page[hidden] { display: none; }
+.tasbih-page__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: calc(0.75rem + var(--safe-top)) 1rem 0.75rem;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+    color: #fff;
+}
+.tasbih-page__bar h2 { margin: 0; font-size: 1.25rem; }
+.tasbih-back {
+    width: 2.6rem;
+    height: 2.6rem;
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.28);
+    color: #fff;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.tasbih-page__body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem 1rem calc(2rem + var(--safe-bottom, 0px));
+    text-align: center;
+}
 .tasbih-dot {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 12rem;
-    height: 12rem;
-    margin: 1rem auto 0.5rem;
+    width: min(78vw, 22rem);
+    height: min(78vw, 22rem);
     border: none;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
     color: #fff;
-    box-shadow: 0 8px 24px rgba(var(--color-primary-rgb), 0.4);
+    box-shadow: 0 12px 36px rgba(var(--color-primary-rgb), 0.45);
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
     transition: transform 0.08s ease;
 }
-.tasbih-dot:active { transform: scale(0.94); }
-.tasbih-count { font-size: 3.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.modal__card p.tasbih-hint { color: var(--color-muted); font-size: 0.85rem; margin: 0.25rem 0 1rem; }
+.tasbih-dot:active { transform: scale(0.95); }
+.tasbih-count { font-size: clamp(4rem, 22vw, 7rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tasbih-hint { color: var(--color-muted); font-size: 0.95rem; margin: 1.25rem 0 1.5rem; }
 .tasbih-reset {
-    padding: 0.55rem 1.4rem;
+    padding: 0.65rem 1.6rem;
     border: 2px solid var(--color-primary);
     border-radius: 999px;
     background: transparent;
@@ -1213,4 +1250,13 @@ main#content {
     cursor: pointer;
     touch-action: manipulation;
 }
-.tasbih-reset--primary { background: var(--color-primary); color: #fff; display: block; margin: 1rem auto 0; }
+.tasbih-reset--primary { background: var(--color-primary); color: #fff; }
+.whatsnew-card { text-align: center; padding-top: 2rem; }
+.whatsnew-slide[hidden] { display: none; }
+.whatsnew-emoji { font-size: 4.5rem; line-height: 1.1; animation: wn-pop 0.5s ease; }
+.whatsnew-slide h3 { margin: 0.75rem 0 0.5rem; font-size: 1.4rem; color: var(--color-primary); }
+.whatsnew-dots { display: flex; justify-content: center; gap: 0.4rem; margin: 1.25rem 0 1rem; }
+.whatsnew-dots span { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--color-border); transition: all 0.2s; }
+.whatsnew-dots span.is-active { width: 1.4rem; border-radius: 999px; background: var(--color-primary); }
+.whatsnew-actions { display: flex; gap: 0.6rem; justify-content: center; }
+@keyframes wn-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }

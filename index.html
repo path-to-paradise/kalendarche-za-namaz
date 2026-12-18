@@ -305,10 +305,12 @@
                     </p>
                 </div>
             </div>
-            <div id="tasbih-modal" class="modal" hidden>
-                <div class="modal__card tasbih-card">
-                    <button class="modal__close" type="button" data-i18n-aria="closeAriaLabel" aria-label="Затвори">&times;</button>
-                    <h3 data-i18n="tasbihTitle">Тесбих</h3>
+            <div id="tasbih-modal" class="tasbih-page" hidden>
+                <div class="tasbih-page__bar">
+                    <button class="tasbih-back" type="button" data-i18n-aria="closeAriaLabel" aria-label="Назад">&#8592;</button>
+                    <h2 data-i18n="tasbihTitle">Тесбих</h2>
+                </div>
+                <div class="tasbih-page__body">
                     <button id="tasbih-dot" class="tasbih-dot" type="button" data-i18n-aria="tasbihTapAria" aria-label="Добави">
                         <span id="tasbih-count" class="tasbih-count">0</span>
                     </button>
@@ -317,15 +319,30 @@
                 </div>
             </div>
             <div id="whatsnew-modal" class="modal" hidden>
-                <div class="modal__card">
+                <div class="modal__card whatsnew-card">
                     <button class="modal__close" type="button" data-i18n-aria="closeAriaLabel" aria-label="Затвори">&times;</button>
-                    <h3 data-i18n="whatsNewTitle">Добре дошли! Какво ново</h3>
-                    <p data-i18n="whatsNewIntro">Добавихме нови неща в приложението:</p>
-                    <ul>
-                        <li data-i18n="whatsNewTasbih">Тесбих — докосни иконата с мъниста горе вляво. Всяко докосване на кръга добавя към броя, а бутонът „Нулиране“ го връща на 0.</li>
-                        <li data-i18n="whatsNewSettings">Настройки — избери тема, цвят, имена на молитвите и език от иконата горе вдясно.</li>
-                    </ul>
-                    <button id="whatsnew-ok" class="tasbih-reset tasbih-reset--primary" type="button" data-i18n="whatsNewOk">Разбрах</button>
+                    <div class="whatsnew-slides">
+                        <section class="whatsnew-slide">
+                            <div class="whatsnew-emoji">&#128331;</div>
+                            <h3 data-i18n="wn1Title">Добре дошли!</h3>
+                            <p data-i18n="wn1Text">Приложението се обнови с нови неща. Ще ти покажем накратко какво ново има.</p>
+                        </section>
+                        <section class="whatsnew-slide" hidden>
+                            <div class="whatsnew-emoji">&#128255;</div>
+                            <h3 data-i18n="wn2Title">Нов Тесбих</h3>
+                            <p data-i18n="wn2Text">Докосни иконата с мъниста горе вляво. Отваря се цяла страница с голям кръг – всяко докосване добавя към броя, а „Нулиране“ го връща на 0. Броят се запазва.</p>
+                        </section>
+                        <section class="whatsnew-slide" hidden>
+                            <div class="whatsnew-emoji">&#127912;</div>
+                            <h3 data-i18n="wn3Title">Твоят стил</h3>
+                            <p data-i18n="wn3Text">От иконата за настройки горе вдясно избираш тема, цвят, имена на молитвите и език – български или English.</p>
+                        </section>
+                    </div>
+                    <div class="whatsnew-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <div class="whatsnew-actions">
+                        <button id="whatsnew-skip" class="tasbih-reset" type="button" data-i18n="wnSkip">Пропусни</button>
+                        <button id="whatsnew-next" class="tasbih-reset tasbih-reset--primary" type="button" data-i18n="wnNext">Напред</button>
+                    </div>
                 </div>
             </div>
             <div id="settings-modal" class="modal" hidden>
