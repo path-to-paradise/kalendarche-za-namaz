@@ -2,7 +2,30 @@
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
 const VISIT_PREFIX = 'visit:';
 const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
-const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change'];
+const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check'];
+
+const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+// Validates a { 'YYYY-MM-DD': ['fajr', ...] } map sent by the app.
+function cleanPrayed(x) {
+    const out = {};
+    if (!x || typeof x !== 'object') return out;
+    for (const d of Object.keys(x).slice(0, 40)) {
+        if (!DATE_KEY.test(d) || !Array.isArray(x[d])) continue;
+        out[d] = PRAYER_KEYS.filter((k) => x[d].includes(k));
+    }
+    return out;
+}
+
+// Keeps the newest 120 days.
+function mergePrayed(old, fresh) {
+    const all = { ...(old || {}), ...fresh };
+    const keys = Object.keys(all).sort().slice(-120);
+    const out = {};
+    for (const d of keys) if (all[d].length) out[d] = all[d];
+    return out;
+}
 
 // Keeps only a small flat map of short strings (the person's current app settings).
 function cleanSettings(x) {
@@ -89,7 +112,8 @@ export default {
                 popupOff: typeof b.popupOff === 'boolean' ? b.popupOff : !!old.popupOff,
                 hasPopup: typeof b.hasPopup === 'boolean' ? b.hasPopup : old.hasPopup,
                 events: old.events || [],
-                settings: b.settings ? cleanSettings(b.settings) : old.settings || {}
+                settings: b.settings ? cleanSettings(b.settings) : old.settings || {},
+                prayed: b.prayed ? mergePrayed(old.prayed, cleanPrayed(b.prayed)) : old.prayed || {}
             };
             await env.ANSWERS.put(key, JSON.stringify(rec));
             return Response.json({ ok: true });
@@ -121,6 +145,14 @@ export default {
             if (b.name) rec.name = String(b.name).slice(0, 60);
             if (POPUP_EVENTS.includes(type)) rec.popupOff = type === 'hide_button' || type === 'settings_off';
             if (b.settings) rec.settings = cleanSettings(b.settings);
+            if (type === 'prayer_check') {
+                const m = /^(\d{4}-\d{2}-\d{2}) (fajr|dhuhr|asr|maghrib|isha) (done|undone)$/.exec(String(b.detail || ''));
+                if (!m) return new Response('bad request', { status: 400 });
+                const day = new Set((rec.prayed || {})[m[1]] || []);
+                if (m[3] === 'done') day.add(m[2]); else day.delete(m[2]);
+                rec.prayed = mergePrayed(rec.prayed, { [m[1]]: PRAYER_KEYS.filter((k) => day.has(k)) });
+                if (!day.size) delete rec.prayed[m[1]];
+            }
             rec.events = [
                 ...(rec.events || []),
                 { t: now, type, detail: String(b.detail || '').slice(0, 100), ip: request.headers.get('CF-Connecting-IP') || '' }
@@ -302,7 +334,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -398,7 +430,7 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
-var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name'};
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer'};
 function popupCell(v){
  var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).slice().reverse(), open=false;
  if(v.hasPopup===false){box.appendChild(el('span','muted','n/a (iPhone only)')); return box}
@@ -423,6 +455,16 @@ function logCell(v,types,summary){
 function tasbihCell(v){return logCell(v,['tasbih_open','tasbih_count','tasbih_reset'],function(log){
  var opens=log.filter(function(e){return e.type==='tasbih_open'}).length, c=(v.settings||{}).tasbihCount;
  return el('div','',(opens?'Opened '+opens+'x':'')+(c!==undefined?(opens?' \u00B7 ':'')+'count now '+c:''))})}
+var PRAYER_NAMES={fajr:'Fajr',dhuhr:'Dhuhr',asr:'Asr',maghrib:'Maghrib',isha:'Isha'};
+function prayedCell(v){var p=v.prayed||{}, days=Object.keys(p).filter(function(d){return p[d].length}).sort().reverse(), open=false, box=el('div','opens');
+ if(!days.length){box.appendChild(el('span','muted','None')); return box}
+ var list=el('div'), tog=el('button','otoggle');
+ function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
+  (open?days:days.slice(0,3)).forEach(function(d){var names=p[d].map(function(k){return PRAYER_NAMES[k]||k}).join(', ');
+   list.appendChild(el('div','oline',d+' \u2013 '+p[d].length+'/5: '+names))});
+  tog.textContent=open?'Show less':'Show all '+days.length+' days'; tog.hidden=days.length<=3}
+ tog.onclick=function(){open=!open;draw()};
+ draw(); box.appendChild(list); box.appendChild(tog); return box}
 function qiblaCell(v){var log=(v.events||[]).filter(function(e){return e.type==='qibla_use'}).reverse(), open=false, box=el('div','opens');
  if(!log.length){box.appendChild(el('span','muted','Never')); return box}
  var list=el('div'), tog=el('button','otoggle');
@@ -472,6 +514,7 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('Tasbih',tasbihCell(v));
   cell('Settings',settingsCell(v));
   cell('Qibla location',qiblaCell(v));
+  cell('Prayers marked',prayedCell(v));
   body.appendChild(tr)});
  $('pempty').hidden=all.length>0}
 

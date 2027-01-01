@@ -24,6 +24,23 @@
         };
     };
 
+    // Last 30 days of "I prayed it" checkmarks, so the server copy matches the device.
+    const prayedSnapshot = () => {
+        try {
+            const log = JSON.parse(localStorage.getItem('prayedLog')) || {};
+            const cutoff = new Date();
+            cutoff.setDate(cutoff.getDate() - 30);
+            const key = cutoff.getFullYear() + '-' + String(cutoff.getMonth() + 1).padStart(2, '0') + '-' + String(cutoff.getDate()).padStart(2, '0');
+            const out = {};
+            Object.keys(log).forEach((d) => {
+                if (d >= key) out[d] = log[d];
+            });
+            return out;
+        } catch (e) {
+            return {};
+        }
+    };
+
     const sendEvent = (type, detail) => {
         try {
             fetch('/api/event', {
@@ -197,6 +214,7 @@
                     standalone: !!navigator.standalone,
                     hasPopup: isIphone,
                     popupOff: isIphone ? !isEnabled() : false,
+                    prayed: prayedSnapshot(),
                     settings: settingsSnapshot()
                 }),
                 keepalive: true

@@ -1356,6 +1356,7 @@ function setupPrayedChecks() {
         try {
             localStorage.setItem(PRAYED_STORAGE_KEY, JSON.stringify(log));
         } catch (error) {}
+        trackEvent('prayer_check', `${prayedDate} ${prayedKey} ${done ? 'done' : 'undone'}`);
         button.classList.toggle('is-done', done);
         button.setAttribute('aria-pressed', String(done));
         button.closest('.prayer')?.classList.toggle('prayer--done', done);
