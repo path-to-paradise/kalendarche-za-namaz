@@ -75,78 +75,163 @@
         return names[item.key] || item.key;
     }
 
-    function toast(titleText, lines, moreText, actionText, onAction) {
-        var S = t();
-        var old = document.querySelector('.feed-toast');
-        if (old) old.remove();
-        var box = document.createElement('div');
-        box.className = 'feed-toast';
-        box.setAttribute('role', 'status');
-        var head = document.createElement('div');
-        head.className = 'feed-toast__head';
-        var title = document.createElement('strong');
-        title.textContent = '\uD83E\uDD32 ' + titleText;
-        var close = document.createElement('button');
-        close.type = 'button';
-        close.className = 'feed-toast__close';
-        close.textContent = '\u00D7';
-        close.setAttribute('aria-label', S.closeAriaLabel || 'Close');
-        head.appendChild(title);
-        head.appendChild(close);
-        box.appendChild(head);
-        lines.forEach(function (text) {
-            var line = document.createElement('div');
-            line.className = 'feed-toast__line';
-            line.textContent = text;
-            box.appendChild(line);
-        });
-        if (moreText) {
-            var more = document.createElement('div');
-            more.className = 'feed-toast__more';
-            more.textContent = moreText;
-            box.appendChild(more);
-        }
-        if (actionText) {
-            var act = document.createElement('button');
-            act.type = 'button';
-            act.className = 'feed-toast__action';
-            act.textContent = actionText;
-            act.addEventListener('click', function () { clearTimeout(timer); box.remove(); onAction(); });
-            box.appendChild(act);
-        }
-        document.body.appendChild(box);
-        var timer = setTimeout(function () { box.remove(); }, actionText ? 20000 : 12000);
-        close.addEventListener('click', function () { clearTimeout(timer); box.remove(); });
+    // Each completed prayer gets its own card; the cards stack under the header.
+    var PRAYER_ICONS = { fajr: '\uD83C\uDF05', dhuhr: '\u2600\uFE0F', asr: '\uD83C\uDF24\uFE0F', maghrib: '\uD83C\uDF07', isha: '\uD83C\uDF19' };
+    var AVATAR_COLORS = ['#2e8b57', '#6d5bd0', '#e11d74', '#0d9488', '#d9a520', '#2563eb'];
+    var LIFE_MS = 12000;
+
+    function agoText(iso, S) {
+        var minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+        return minutes < 1 ? S.feedNow : S.feedAgo(minutes);
+    }
+    function colorFor(name) {
+        var sum = 0;
+        for (var i = 0; i < name.length; i++) sum += name.charCodeAt(i);
+        return AVATAR_COLORS[sum % AVATAR_COLORS.length];
     }
 
     function show(items) {
         var S = t();
-        toast(
-            S.feedTitle,
-            items.slice(0, 5).map(function (it) {
-                return S.feedLine(it.name || S.feedAnon, prayerLabel(it));
-            }),
-            items.length > 5 ? S.feedMore(items.length - 5) : ''
-        );
+        var old = document.querySelector('.feed-stack');
+        if (old) old.remove();
+        var stack = document.createElement('div');
+        stack.className = 'feed-stack';
+        stack.setAttribute('role', 'status');
+        stack.setAttribute('aria-live', 'polite');
+        var cards = [];
+
+        function update() {
+            if (!stack.querySelector('.feed-card')) stack.remove();
+            var all = stack.querySelector('.feed-stack__all');
+            if (all) all.hidden = stack.querySelectorAll('.feed-card').length < 2;
+        }
+
+        function addCard(it, index) {
+            var card = document.createElement('div');
+            card.className = 'feed-card';
+            card.style.animationDelay = index * 110 + 'ms';
+            card.style.setProperty('--life', LIFE_MS + index * 700 + 'ms');
+
+            // Avatar: first letter of the name (or a person icon) with the prayer's icon as a badge.
+            var avatar = document.createElement('div');
+            avatar.className = 'feed-card__avatar';
+            var hasName = !!it.name;
+            avatar.style.background = hasName ? colorFor(it.name) : '#94a3b8';
+            avatar.textContent = hasName ? Array.from(it.name)[0].toUpperCase() : '\uD83D\uDC64';
+            var badge = document.createElement('span');
+            badge.className = 'feed-card__badge';
+            var isFriday = new Date(it.date + 'T12:00:00').getDay() === 5;
+            badge.textContent = it.key === 'dhuhr' && isFriday ? '\uD83D\uDD4C' : PRAYER_ICONS[it.key] || '\uD83E\uDD32';
+            avatar.appendChild(badge);
+
+            var body = document.createElement('div');
+            body.className = 'feed-card__body';
+            var line = document.createElement('div');
+            line.className = 'feed-card__line';
+            var who = document.createElement('strong');
+            who.textContent = it.name || S.feedAnon;
+            line.appendChild(who);
+            line.appendChild(document.createTextNode(' ' + S.feedRest(prayerLabel(it))));
+            var when = document.createElement('div');
+            when.className = 'feed-card__time';
+            when.textContent = agoText(it.t, S);
+            body.appendChild(line);
+            body.appendChild(when);
+
+            var close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'feed-card__close';
+            close.textContent = '\u00D7';
+            close.setAttribute('aria-label', S.closeAriaLabel || 'Close');
+
+            var bar = document.createElement('div');
+            bar.className = 'feed-card__bar';
+
+            card.appendChild(avatar);
+            card.appendChild(body);
+            card.appendChild(close);
+            card.appendChild(bar);
+
+            var timer = setTimeout(remove, LIFE_MS + index * 700);
+            function remove() {
+                clearTimeout(timer);
+                card.remove();
+                update();
+            }
+            close.addEventListener('click', function (e) { e.stopPropagation(); remove(); });
+
+            // Tap to dismiss, or swipe sideways.
+            var startX = null, dx = 0;
+            card.addEventListener('pointerdown', function (e) {
+                if (e.target === close) return;
+                startX = e.clientX;
+                dx = 0;
+            });
+            card.addEventListener('pointermove', function (e) {
+                if (startX === null) return;
+                dx = e.clientX - startX;
+                if (Math.abs(dx) > 6) {
+                    card.style.transform = 'translateX(' + dx + 'px)';
+                    card.style.opacity = String(Math.max(0.25, 1 - Math.abs(dx) / 220));
+                }
+            });
+            function release() {
+                if (startX === null) return;
+                var moved = Math.abs(dx);
+                startX = null;
+                if (moved > 70 || moved <= 6) remove();
+                else { card.style.transform = ''; card.style.opacity = ''; }
+            }
+            card.addEventListener('pointerup', release);
+            card.addEventListener('pointercancel', function () { startX = null; card.style.transform = ''; card.style.opacity = ''; });
+
+            stack.appendChild(card);
+            cards.push(card);
+        }
+
+        var all = document.createElement('button');
+        all.type = 'button';
+        all.className = 'feed-stack__all';
+        all.textContent = S.feedDismissAll;
+        all.hidden = true;
+        all.addEventListener('click', function () { stack.remove(); });
+        stack.appendChild(all);
+
+        items.slice(0, 5).forEach(addCard);
+        if (items.length > 5) {
+            var more = document.createElement('div');
+            more.className = 'feed-stack__more';
+            more.textContent = S.feedMore(items.length - 5);
+            stack.appendChild(more);
+        }
+        update();
+        document.body.appendChild(stack);
+        if (navigator.vibrate) navigator.vibrate(25);
     }
 
     // Sharing is on by default: register this device once (no popup while the app is
     // still in test mode - add a one-time notice here before the app goes public).
     function registerDefaultSharing() {
-        if (get(NOTICE_KEY)) return;
+        if (get(NOTICE_KEY)) return Promise.resolve();
         set(NOTICE_KEY, '1');
-        if (get(KEY) === 'off') return; // they already chose
+        if (get(KEY) === 'off') return Promise.resolve(); // they already chose
         set(KEY, 'on');
         if (!get(SEEN_KEY)) set(SEEN_KEY, new Date().toISOString());
-        post('/api/feed/optin', { deviceId: deviceId(), on: true });
+        return post('/api/feed/optin', { deviceId: deviceId(), on: true });
     }
 
-    function check() {
+    function check(retried) {
         if (!enabled() || document.hidden) return;
-        if (Date.now() - lastCheck < 60000) return;
+        if (!retried && Date.now() - lastCheck < 60000) return;
         lastCheck = Date.now();
         fetch('/api/feed?deviceId=' + encodeURIComponent(deviceId()))
-            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (r) {
+                if (r.status === 403 && !retried) {
+                    // The server forgot this device: sign it up again and retry once.
+                    return post('/api/feed/optin', { deviceId: deviceId(), on: true }).then(function () { check(true); return null; });
+                }
+                return r.ok ? r.json() : null;
+            })
             .then(function (j) {
                 if (!j || !j.items || !j.items.length) return;
                 var seen = get(SEEN_KEY) || '';
@@ -164,8 +249,8 @@
         tries += 1;
         if (!document.getElementById('splash') || tries > 40) {
             clearInterval(timer);
-            registerDefaultSharing();
-            check();
+            // Wait for the sign-up to reach the server before asking for the feed.
+            registerDefaultSharing().then(function () { check(); });
         }
     }, 500);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });

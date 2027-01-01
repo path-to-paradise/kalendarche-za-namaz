@@ -1844,25 +1844,96 @@ main#content {
 
 /* Prayer sharing: setting help text and the "others completed" notification */
 .share-help { margin: 0.5rem 0 0; color: var(--color-muted); font-size: 0.8rem; line-height: 1.4; }
-.feed-toast {
+.feed-stack {
     position: fixed;
     top: calc(0.6rem + var(--safe-top, 0px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 9500;
-    width: min(92vw, 26rem);
-    padding: 0.7rem 0.9rem;
+    width: min(94vw, 27rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    pointer-events: none;
+}
+.feed-card {
+    pointer-events: auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 0.6rem 0.8rem 0.75rem;
     border-radius: var(--radius-lg, 16px);
     background: var(--color-surface);
     color: var(--color-text);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-    border-left: 5px solid var(--color-primary);
-    animation: feed-in 0.35s ease-out;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    touch-action: pan-y;
+    user-select: none;
+    animation: feed-in 0.4s cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards;
+    transition: transform 0.2s ease, opacity 0.2s ease;
 }
-.feed-toast__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.3rem; color: var(--color-primary-dark); }
-:root[data-theme='dark'] .feed-toast__head { color: var(--color-primary); }
-.feed-toast__close { border: none; background: transparent; color: var(--color-muted); font-size: 1.4rem; line-height: 1; cursor: pointer; padding: 0 0.2rem; }
-.feed-toast__line { font-size: 0.9rem; padding: 0.15rem 0; }
-.feed-toast__more { font-size: 0.8rem; color: var(--color-muted); margin-top: 0.15rem; }
-@keyframes feed-in { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.feed-card__avatar {
+    position: relative;
+    flex: 0 0 auto;
+    width: 2.7rem;
+    height: 2.7rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 1.2rem;
+}
+.feed-card__badge {
+    position: absolute;
+    right: -0.35rem;
+    bottom: -0.3rem;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    background: var(--color-surface);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    line-height: 1;
+}
+.feed-card__body { flex: 1; min-width: 0; }
+.feed-card__line { font-size: 0.93rem; line-height: 1.3; }
+.feed-card__line strong { font-weight: 800; }
+.feed-card__time { margin-top: 0.15rem; font-size: 0.74rem; color: var(--color-muted); }
+.feed-card__close { flex: 0 0 auto; width: 2rem; height: 2rem; border: none; border-radius: 50%; background: transparent; color: var(--color-muted); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.feed-card__close:hover { background: var(--color-surface-alt); }
+.feed-card__bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: var(--color-primary);
+    transform-origin: left;
+    animation: feed-life var(--life, 12s) linear forwards;
+}
+.feed-card:hover .feed-card__bar { animation-play-state: paused; }
+.feed-stack__all {
+    pointer-events: auto;
+    align-self: flex-end;
+    padding: 0.3rem 0.9rem;
+    border: none;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.feed-stack__all[hidden] { display: none; }
+.feed-stack__more { align-self: center; padding: 0.2rem 0.8rem; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 0.78rem; font-weight: 700; }
+@keyframes feed-in { from { opacity: 0; transform: translateY(-16px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes feed-life { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .feed-card { animation: none; } .feed-card__bar { animation: none; display: none; } }
 
