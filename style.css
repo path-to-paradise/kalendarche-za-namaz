@@ -1451,33 +1451,6 @@ main#content {
 .prayer--jumah .prayer-check { border-color: #fff; }
 .prayer--jumah .prayer-check.is-done { background: #fff; color: var(--color-primary-dark); }
 
-/* Checkmark tutorial */
-.tutorial-card { text-align: center; z-index: 1; }
-.tutorial-step[hidden] { display: none; }
-.tutorial-demo { margin: 1rem 0 0.5rem; }
-.tut-check {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.4em;
-    height: 2.4em;
-    padding: 0;
-    border: 2px solid var(--color-primary);
-    border-radius: 50%;
-    background: transparent;
-    color: transparent;
-    cursor: pointer;
-    touch-action: manipulation;
-    animation: tut-pulse 1.4s ease-out infinite;
-}
-.tut-check svg { width: 1.3em; height: 1.3em; }
-.tut-check.is-done { background: var(--color-primary); color: #fff; animation: none; }
-.modal__card p.tutorial-arrow { margin: 0.5rem 0 1rem; font-weight: 600; color: var(--color-primary); }
-.tutorial-replay { display: block; margin: 0.6rem 0 0; font-size: 0.9rem; padding: 0.45rem 1rem; }
-@keyframes tut-pulse {
-    0% { box-shadow: 0 0 0 0 rgba(var(--color-primary-rgb), 0.55); }
-    100% { box-shadow: 0 0 0 14px rgba(var(--color-primary-rgb), 0); }
-}
 
 /* Prayer checkmark v2: bigger target, clear "done" state */
 .prayer-check {
@@ -1571,3 +1544,50 @@ main#content {
 }
 .day-card--eid .date { color: #be185d; }
 :root[data-theme='dark'] .day-card--eid .date { color: #ff9cc5; }
+
+/* Checkmark tutorial (v2): practice rows look like the real ones */
+.tutorial-card { text-align: center; }
+.tutorial-step[hidden] { display: none; }
+.tutorial-card h3 { color: var(--color-primary); }
+.tutorial-demo { margin: 0.5rem 0; }
+.tutorial-demo .name { gap: 0.6em; }
+.tut-check {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2.1em;
+    height: 2.1em;
+    padding: 0;
+    border: 2px solid var(--color-primary);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: rgba(var(--color-primary-rgb), 0.3);
+    cursor: pointer;
+    touch-action: manipulation;
+    animation: tut-pulse 1.4s ease-out infinite;
+}
+.tut-check svg { width: 1.2em; height: 1.2em; }
+.tut-check.is-done {
+    background: var(--color-primary);
+    color: #fff;
+    animation: check-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.tutorial-demo:has(.tut-check.is-done) {
+    background: rgba(var(--color-primary-rgb), 0.16);
+    box-shadow: inset 4px 0 0 var(--color-primary);
+}
+.tutorial-demo:has(.tut-check.is-done) .name { color: var(--color-primary-dark); font-weight: 700; }
+.modal__card p.tutorial-praise { margin: 0.75rem 0 0; font-weight: 700; color: var(--color-primary); }
+.tutorial-tips { text-align: left; margin: 0.75rem 0 0; padding-left: 1.2rem; }
+.tutorial-tips li { margin-bottom: 0.6rem; }
+.tutorial-dots { margin: 1.1rem 0 0.9rem; }
+.tutorial-card .whatsnew-actions { flex-wrap: wrap; }
+.tutorial-card .whatsnew-actions button[hidden] { display: none; }
+.tutorial-card .tasbih-reset:disabled { opacity: 0.45; cursor: default; }
+@keyframes tut-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(var(--color-primary-rgb), 0.55); }
+    100% { box-shadow: 0 0 0 12px rgba(var(--color-primary-rgb), 0); }
+}
+.tutorial-replay { display: block; margin: 0.6rem 0 0; font-size: 0.9rem; padding: 0.45rem 1rem; }
