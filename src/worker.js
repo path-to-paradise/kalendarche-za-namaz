@@ -27,6 +27,21 @@ function mergePrayed(old, fresh) {
     return out;
 }
 
+// Sets a person's name on their record and remembers every name they have used
+// (rec.nameHistory = [{ name, t }], oldest first; an empty name means "removed").
+// An empty name only counts as a change when allowClear is set (they removed it in Settings).
+function applyName(rec, name, now, allowClear) {
+    const n = String(name || '').trim().slice(0, 60);
+    const current = rec.name || '';
+    if ((!n && !allowClear) || n === current) return;
+    if (!Array.isArray(rec.nameHistory) || !rec.nameHistory.length) {
+        rec.nameHistory = current ? [{ name: current, t: rec.firstSeen || now }] : [];
+    }
+    rec.nameHistory.push({ name: n, t: now });
+    rec.nameHistory = rec.nameHistory.slice(-50);
+    rec.name = n;
+}
+
 // Keeps only a small flat map of short strings (the person's current app settings).
 function cleanSettings(x) {
     const out = {};
@@ -68,7 +83,7 @@ export default {
             if (VALID_ID.test(rec.deviceId) && rec.name) {
                 const old = JSON.parse((await env.ANSWERS.get(VISIT_PREFIX + rec.deviceId)) || 'null');
                 if (old) {
-                    old.name = rec.name;
+                    applyName(old, rec.name, now);
                     await env.ANSWERS.put(VISIT_PREFIX + rec.deviceId, JSON.stringify(old));
                 }
             }
@@ -98,7 +113,8 @@ export default {
             const ip = request.headers.get('CF-Connecting-IP') || '';
             const rec = {
                 deviceId,
-                name: String(b.name || '').slice(0, 60) || old.name || '',
+                name: old.name || '',
+                nameHistory: old.nameHistory,
                 ip,
                 country: request.headers.get('CF-IPCountry') || '',
                 standalone: !!b.standalone,
@@ -118,6 +134,7 @@ export default {
                 // Tutorials queued from the admin panel are handed over once, then cleared.
                 pendingTutorials: []
             };
+            applyName(rec, b.name, now);
             const deliver = (old.pendingTutorials || []).filter((t) => TUTORIALS.includes(t));
             await env.ANSWERS.put(key, JSON.stringify(rec));
             return Response.json({ ok: true, tutorials: deliver });
@@ -146,7 +163,7 @@ export default {
                 count: 0,
                 opens: []
             };
-            if (b.name) rec.name = String(b.name).slice(0, 60);
+            applyName(rec, b.name, now, type === 'name_change');
             if (POPUP_EVENTS.includes(type)) rec.popupOff = type === 'hide_button' || type === 'settings_off';
             if (b.settings) rec.settings = cleanSettings(b.settings);
             if (type === 'prayer_check') {
@@ -639,6 +656,7 @@ tr:hover td{background:var(--alt)}
 .pinbox{border-color:var(--primary);box-shadow:0 0 0 2px rgba(46,139,87,.25),var(--shadow);margin-bottom:1rem}
 .namebar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
 .pinbtn{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.25em .9em;font-size:.78rem;font-weight:700}
+.namehist{margin-top:.35rem;font-size:.85rem}.nh-line{padding:.05rem 0}.nh-now{font-weight:700}
 .pinbtn.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .acc-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.4rem 0}
 .acc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;margin-top:.6rem}
@@ -856,6 +874,13 @@ function settingsCell(v){return logCell(v,['settings_open','setting_change'],fun
  Object.keys(SETTING_NAMES).forEach(function(k){if(s[k]!==undefined&&s[k]!=='')box.appendChild(el('div','muted',SETTING_NAMES[k]+': '+s[k]))});
  return box})}
 
+/* Every name a person has used, oldest first, with when each one was active. */
+function nameHistoryBox(v){var h=v.nameHistory||[]; if(h.length<2)return null;
+ var box=el('div','namehist'); box.appendChild(el('div','muted','Name history ('+h.length+'):'));
+ h.forEach(function(e,i){var from=new Date(e.t).toLocaleString(), to=h[i+1]?new Date(h[i+1].t).toLocaleString():'now';
+  var line=el('div','nh-line'); line.appendChild(el('span',i===h.length-1?'nh-now':'',e.name||'(name removed)'));
+  line.appendChild(el('span','muted',' \u2013 '+from+' \u2192 '+to)); box.appendChild(line)});
+ return box}
 /* Pinned people stay at the top (saved in this browser). */
 function getPins(){try{return JSON.parse(localStorage.getItem('adminPinned'))||[]}catch(e){return []}}
 function setPins(a){try{localStorage.setItem('adminPinned',JSON.stringify(a))}catch(e){}}
@@ -864,7 +889,9 @@ function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId
   var nm=el('div','namebar'); nm.appendChild(el('span','name',(isPinned?'\uD83D\uDCCC ':'')+(v.name||'(no name yet)')));
   var pb=el('button','pinbtn'+(isPinned?' on':''),isPinned?'Unpin':'Pin to top'); pb.type='button';
   pb.onclick=function(){var p=getPins(),i=p.indexOf(v.deviceId); if(i>-1)p.splice(i,1); else p.push(v.deviceId); setPins(p); renderPeople()};
-  nm.appendChild(pb); cell('Name',nm);
+  nm.appendChild(pb);
+  var nameBox=el('div'); nameBox.appendChild(nm); var nh=nameHistoryBox(v); if(nh)nameBox.appendChild(nh);
+  cell('Name',nameBox);
   // The four things most wanted at a glance come first.
   var f=new Date(v.firstSeen),l=new Date(v.lastSeen);
   var ls=el('div'); ls.appendChild(el('div','',l.toLocaleString())); ls.appendChild(el('div','muted',ago(l))); cell('Last opened',ls);
@@ -900,7 +927,7 @@ function renderPeople(){var body=$('prows'); body.textContent='';
  var q=state.q.toLowerCase(), latest={}, tally={};
  DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a;
   var t=tally[k]||(tally[k]={yes:0,no:0}); if(a.answer==='yes')t.yes++; else t.no++});
- var matches=VISITS.filter(function(v){return !q||[v.name,v.ip,v.country,v.userAgent,device(v.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
+ var matches=VISITS.filter(function(v){return !q||[v.name,(v.nameHistory||[]).map(function(e){return e.name}).join(' '),v.ip,v.country,v.userAgent,device(v.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
  var pins=getPins();
  var pinned=matches.filter(function(v){return pins.indexOf(v.deviceId)>-1}).sort(function(a,b){return pins.indexOf(b.deviceId)-pins.indexOf(a.deviceId)});
  var rest=matches.filter(function(v){return pins.indexOf(v.deviceId)<0});
