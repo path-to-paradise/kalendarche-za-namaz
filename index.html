@@ -604,6 +604,13 @@
                         </div>
                     </div>
 
+                    <p class="settings-section-label" data-i18n="nameLabel">Твоето име</p>
+                    <form id="name-form" class="name-form" autocomplete="off">
+                        <input id="name-input" class="name-input" type="text" maxlength="60" data-i18n-placeholder="namePlaceholder" placeholder="Въведи името си" />
+                        <button type="submit" class="tasbih-reset" data-i18n="nameSave">Запази</button>
+                    </form>
+                    <p id="name-saved" class="name-saved" hidden></p>
+
                     <p class="settings-section-label" data-i18n="languageLabel">Език</p>
                     <div class="theme-toggle" role="group" aria-label="Език">
                         <button

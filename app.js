@@ -87,6 +87,10 @@ const STRINGS = {
         qiblaTurn: 'Завърти телефона, докато 🕋 стигне до стрелката горе',
         qiblaNoCompass: 'Компасът не е наличен. Посока към Кааба от Север:',
         qiblaInfo: (deg, km) => `Посока: ${deg}° от Север · разстояние ≈ ${km} км`,
+        nameLabel: 'Твоето име',
+        namePlaceholder: 'Въведи името си',
+        nameSave: 'Запази',
+        nameSaved: 'Запазено ✓',
         introLabel: 'Начално съобщение',
         introOn: 'Включено',
         introOff: 'Изключено',
@@ -203,6 +207,10 @@ const STRINGS = {
         qiblaTurn: 'Turn your phone until 🕋 reaches the arrow at the top',
         qiblaNoCompass: 'Compass not available. Direction to the Kaaba from North:',
         qiblaInfo: (deg, km) => `Bearing: ${deg}° from North · distance ≈ ${km} km`,
+        nameLabel: 'Your name',
+        namePlaceholder: 'Enter your name',
+        nameSave: 'Save',
+        nameSaved: 'Saved ✓',
         introLabel: 'Welcome message',
         introOn: 'On',
         introOff: 'Off',
@@ -322,6 +330,13 @@ function applyTranslations() {
         const key = el.dataset.i18n;
         if (strings[key] !== undefined) {
             el.textContent = strings[key];
+        }
+    });
+
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        const key = el.dataset.i18nPlaceholder;
+        if (strings[key] !== undefined) {
+            el.setAttribute('placeholder', strings[key]);
         }
     });
 
@@ -671,6 +686,37 @@ function trackEvent(type, detail) {
     );
 }
 
+// Lets the person set or change the name used in the welcome screen.
+function setupNameSetting() {
+    const NAME_KEY = 'love-popup-name';
+    const form = document.querySelector('#name-form');
+    const input = document.querySelector('#name-input');
+    const saved = document.querySelector('#name-saved');
+    if (!form || !input) {
+        return;
+    }
+
+    input.value = localStorage.getItem(NAME_KEY) || '';
+    document.querySelector('#settings-button')?.addEventListener('click', () => {
+        input.value = localStorage.getItem(NAME_KEY) || '';
+        saved.hidden = true;
+    });
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const name = input.value.trim().slice(0, 60);
+        if (name) {
+            localStorage.setItem(NAME_KEY, name);
+        } else {
+            localStorage.removeItem(NAME_KEY);
+        }
+        input.value = name;
+        trackEvent('name_change', name);
+        saved.textContent = getStrings().nameSaved;
+        saved.hidden = false;
+    });
+}
+
 function setupThemeSettings() {
     const settingsButton = document.querySelector('#settings-button');
     const settingsModal = document.querySelector('#settings-modal');
@@ -885,6 +931,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     applyTranslations();
     setupInstallPrompt();
     setupThemeSettings();
+    setupNameSetting();
     setupNoteVisibilitySettings();
     setupForbiddenTimesInfo();
     setupRecommendedTimesInfo();
