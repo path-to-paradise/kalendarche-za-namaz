@@ -2,7 +2,7 @@
     'use strict';
 
     var COUNT_KEY = 'tasbih-count';
-    var SEEN_KEY = 'whatsnew-v2-seen';
+    var SEEN_KEY = 'whatsnew-v3-seen';
 
     var page = document.getElementById('tasbih-modal');
     var openBtn = document.getElementById('tasbih-button');

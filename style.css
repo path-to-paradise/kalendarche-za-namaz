@@ -1735,3 +1735,10 @@ main#content {
 .settings-content .settings-section-label:first-child { margin-top: 0; }
 .settings-content .theme-toggle { flex-wrap: wrap; }
 .name-saved { margin: 0.4rem 0 0; color: var(--color-primary); font-weight: 600; font-size: 0.9rem; }
+
+/* The filter pills sit in a scrolling flex column; without this they get squeezed to zero height. */
+.islamic-body-scroll > * { flex-shrink: 0; }
+.islamic-filters { min-height: 2.8rem; }
+
+/* Islamic cards are always expanded, so the header is not a button any more. */
+.islamic-head { cursor: default; }

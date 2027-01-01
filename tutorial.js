@@ -62,7 +62,7 @@
         var busy =
             document.getElementById('splash') ||
             document.querySelector('.lp-overlay') ||
-            get('whatsnew-v2-seen') !== '1' ||
+            get('whatsnew-v3-seen') !== '1' ||
             !document.getElementById('whatsnew-modal').hidden ||
             !document.querySelector('.swiper-slide .prayer-check');
         if (!busy && tries > 2) {

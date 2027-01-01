@@ -254,8 +254,7 @@
         btn.addEventListener('click', function () {
             var card = listEl.querySelector('[data-key="' + e.key + '"][data-start="' + e.start.getTime() + '"]');
             if (card) {
-                if (!card.classList.contains('is-open')) card.querySelector('.islamic-head').click();
-                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                card.scrollIntoView({ behavior: 'smooth', block: 'start' });
             } else {
                 filter = 'all';
                 render();
@@ -296,9 +295,7 @@
             card.setAttribute('data-key', e.key);
             card.setAttribute('data-start', String(e.start.getTime()));
 
-            var head = h('button', 'islamic-head');
-            head.type = 'button';
-            head.setAttribute('aria-expanded', 'false');
+            var head = h('div', 'islamic-head');
             head.appendChild(h('span', 'islamic-emoji', info.e));
             var body = h('span', 'islamic-body');
             body.appendChild(h('span', 'islamic-title', info.t));
@@ -307,22 +304,14 @@
             head.appendChild(body);
             var badge = h('span', 'islamic-badge' + (days <= 0 ? ' is-now' : ''), daysText(L, days));
             head.appendChild(badge);
-            head.appendChild(h('span', 'islamic-chevron', '\u25BE'));
             card.appendChild(head);
 
             var more = h('div', 'islamic-more');
-            more.hidden = true;
             more.appendChild(h('p', 'islamic-desc', info.d));
             more.appendChild(section(L.whatToDo, info.todo, 'is-todo'));
             if (info.avoid && info.avoid.length) more.appendChild(section(L.attention, info.avoid, 'is-avoid'));
             card.appendChild(more);
 
-            head.addEventListener('click', function () {
-                var open = more.hidden;
-                more.hidden = !open;
-                card.classList.toggle('is-open', open);
-                head.setAttribute('aria-expanded', String(open));
-            });
             listEl.appendChild(card);
         });
         listEl.appendChild(h('p', 'tasbih-hint islamic-note', L.note));

@@ -8,7 +8,7 @@
     var TEXT = {
         bg: {
             t1: 'Нов: Ислямски календар', p1: 'Виж всички специални дни – Байрам, Рамазан, Мевлид, Белите дни за пост и още. Отваря се от иконата с календар и луна под избора на град.',
-            t2: 'Какво да правим в тези дни', p2: 'Докосни картата, за да видиш какво е препоръчително да направиш и на какво да внимаваш:',
+            t2: 'Какво да правим в тези дни', p2: 'Всяка карта показва какво е препоръчително да направиш и на какво да внимаваш:',
             demoTitle: 'Ден на Ашура', demoDate: 'вторник, 15 юни', demoHijri: '10 Мухарем 1449', demoBadge: 'След 165 дни',
             demoTodo: 'Какво да правим', demoItems: ['Пости този ден.', 'По-добре е да постиш и 9-и или 11-и Мухарем.', 'Дай милостиня и направи дуа.'],
             tap: '👆 Докосни картата',
@@ -17,7 +17,7 @@
         },
         en: {
             t1: 'New: Islamic calendar', p1: 'See all the special days \u2013 Eid, Ramadan, Mawlid, the White Days for fasting and more. It opens from the calendar-and-moon icon under the city selector.',
-            t2: 'What to do on these days', p2: 'Tap the card to see what is recommended and what to keep in mind:',
+            t2: 'What to do on these days', p2: 'Every card shows what is recommended and what to keep in mind:',
             demoTitle: 'Day of Ashura', demoDate: 'Tuesday, 15 June', demoHijri: '10 Muharram 1449', demoBadge: 'In 165 days',
             demoTodo: 'What to do', demoItems: ['Fast this day.', 'It is better to also fast the 9th or 11th of Muharram.', 'Give charity and make dua.'],
             tap: '👆 Tap the card',
@@ -38,7 +38,7 @@
         document.dispatchEvent(new CustomEvent('app-track', { detail: { type: type, detail: 'v' + VERSION } }));
     }
 
-    var modal, steps, dots, backBtn, nextBtn, skipBtn, demoCard, demoMore, expanded, index, L;
+    var modal, steps, dots, backBtn, nextBtn, skipBtn, demoCard, demoMore, index, L;
 
     function build() {
         modal = h('div', 'modal');
@@ -58,17 +58,15 @@
         var t2 = h('h3'); var p2 = h('p');
         s2.appendChild(t2); s2.appendChild(p2);
         demoCard = h('div', 'islamic-card islamic-card--fast tut-demo-card');
-        var head = h('button', 'islamic-head');
-        head.type = 'button';
+        var head = h('div', 'islamic-head');
         var dEmoji = h('span', 'islamic-emoji', '\uD83E\uDD32');
         var body = h('span', 'islamic-body');
         var dTitle = h('span', 'islamic-title'), dDate = h('span', 'islamic-date'), dHijri = h('span', 'islamic-hijri');
         body.appendChild(dTitle); body.appendChild(dDate); body.appendChild(dHijri);
         var dBadge = h('span', 'islamic-badge');
-        head.appendChild(dEmoji); head.appendChild(body); head.appendChild(dBadge); head.appendChild(h('span', 'islamic-chevron', '\u25BE'));
+        head.appendChild(dEmoji); head.appendChild(body); head.appendChild(dBadge);
         demoCard.appendChild(head);
         demoMore = h('div', 'islamic-more');
-        demoMore.hidden = true;
         var sec = h('div', 'islamic-section is-todo');
         var secTitle = h('div', 'islamic-section-title');
         var ul = h('ul', 'islamic-list-items');
@@ -76,14 +74,6 @@
         demoMore.appendChild(sec);
         demoCard.appendChild(demoMore);
         s2.appendChild(demoCard);
-        var tap = h('p', 'tutorial-arrow');
-        s2.appendChild(tap);
-        head.addEventListener('click', function () {
-            var open = demoMore.hidden;
-            demoMore.hidden = !open;
-            demoCard.classList.toggle('is-open', open);
-            if (open && !expanded) { expanded = true; tap.hidden = true; nextBtn.disabled = false; }
-        });
 
         var s3 = h('div', 'tutorial-step');
         var t3 = h('h3');
@@ -115,7 +105,6 @@
             dTitle.textContent = L.demoTitle; dDate.textContent = L.demoDate; dHijri.textContent = L.demoHijri; dBadge.textContent = L.demoBadge;
             secTitle.textContent = L.demoTodo; ul.textContent = '';
             L.demoItems.forEach(function (i) { ul.appendChild(h('li', '', i)); });
-            tap.textContent = L.tap;
             t3.textContent = L.t3; tips.textContent = '';
             L.tips.forEach(function (i) { tips.appendChild(h('li', '', i)); });
             backBtn.textContent = L.back; skipBtn.textContent = L.skip;
@@ -136,7 +125,7 @@
         backBtn.hidden = i === 0;
         skipBtn.hidden = last;
         nextBtn.textContent = last ? L.open : L.next;
-        nextBtn.disabled = i === 1 && !expanded;
+        nextBtn.disabled = false;
     }
 
     function finish(type, openCalendar) {
@@ -151,10 +140,6 @@
 
     function open() {
         if (!modal) build();
-        expanded = false;
-        demoMore.hidden = true;
-        demoCard.classList.remove('is-open');
-        modal.querySelector('.tutorial-arrow').hidden = false;
         modal._fill();
         show(0);
         modal.hidden = false;
@@ -180,7 +165,7 @@
         var busy =
             document.getElementById('splash') ||
             document.querySelector('.lp-overlay') ||
-            get('whatsnew-v2-seen') !== '1' ||
+            get('whatsnew-v3-seen') !== '1' ||
             document.querySelector('.modal:not([hidden])') ||
             document.querySelector('.tasbih-page:not([hidden])') ||
             !document.querySelector('.swiper-slide .prayer-check');
