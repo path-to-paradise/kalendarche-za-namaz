@@ -14,6 +14,7 @@ const APP_SHELL_PATHS = [
     '/fallback.html',
     '/style.css',
     '/version.js',
+    '/hijri.js',
     '/app.js',
     '/love-popup.js',
     '/onboarding.js',

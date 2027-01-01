@@ -124,48 +124,17 @@
         [10, 2, 1, 'shawwal6'], [12, 1, 9, 'dhulHijjah'], [12, 9, 1, 'arafah'], [12, 10, 4, 'eidAdha']
     ];
 
-    var fmt;
-    try { fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric' }); } catch (e) { fmt = null; }
-
     function lang() { return (typeof getLanguage === 'function' ? getLanguage() : 'bg') === 'en' ? 'en' : 'bg'; }
-    function noon(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); }
-    function addDays(d, n) { return new Date(d.getTime() + n * DAY); }
-
-    function hijri(date) {
-        var p = {};
-        fmt.formatToParts(date).forEach(function (x) { p[x.type] = x.value; });
-        return { y: +p.year, m: +p.month, d: +p.day };
-    }
-
-    // The app's official Bulgarian Ramadan/Eid dates can differ by a day from
-    // the astronomical tables, so shift each Hijri year to line up with them:
-    // `before` fits months up to Ramadan, `after` fits Shawwal onwards.
-    function buildOffsets() {
-        var before = {}, after = {};
-        if (typeof RAMADAN_PERIODS === 'undefined') return { before: before, after: after };
-        function find(date, month, store) {
-            for (var k = -2; k <= 2; k++) {
-                var h = hijri(addDays(date, -k));
-                if (h.m === month && h.d === 1) { store[h.y] = k; return; }
-            }
-        }
-        RAMADAN_PERIODS.forEach(function (p) {
-            find(noon(p.start), 9, before);
-            find(noon(p.eidStart), 10, after);
-        });
-        return { before: before, after: after };
-    }
+    var noon = HijriUtil.noon;
+    var addDays = HijriUtil.addDays;
 
     function buildEvents() {
-        var offsets = buildOffsets();
         var start = addDays(noon(new Date()), -14);
         var events = [];
         var todayStart = noon(new Date());
         for (var i = 0; i < WINDOW_DAYS + 14; i++) {
             var g = addDays(start, i);
-            var raw = hijri(g);
-            var h = hijri(addDays(g, -(offsets.before[raw.y] || 0)));
-            if (h.m >= 10) h = hijri(addDays(g, -(offsets.after[raw.y] || 0)));
+            var h = HijriUtil.shifted(g);
             DEFS.forEach(function (def) {
                 if (def[0] === h.m && def[1] === h.d) events.push({ key: def[3], start: g, len: def[2], h: h });
             });
@@ -266,12 +235,12 @@
     function render() {
         var L = TEXT[lang()];
         listEl.textContent = '';
-        if (!fmt) {
+        if (!HijriUtil.supported) {
             listEl.appendChild(h('p', 'tasbih-hint', L.unsupported));
             return;
         }
         var now = noon(new Date());
-        var th = hijri(now);
+        var th = HijriUtil.shifted(now);
         todayEl.textContent = L.today + ' ' + th.d + ' ' + L.months[th.m - 1] + ' ' + th.y;
         var locale = lang() === 'en' ? 'en-GB' : 'bg-BG';
 
