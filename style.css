@@ -1924,11 +1924,9 @@ main#content {
 @media (prefers-reduced-motion: reduce) { .feed-card { animation: none; } .feed-card__bar { animation: none; display: none; } }
 
 
-/* Days that are good for fasting: teal card (strong) or a lighter one for the weekly Monday/Thursday Sunnah. */
-.day-card--fast,
-.day-card--fastlite { position: relative; }
-.day-card--fast::before,
-.day-card--fastlite::before {
+/* White Days (good for fasting): teal card with a ribbon. */
+.day-card--fast { position: relative; }
+.day-card--fast::before {
     content: attr(data-ribbon);
     position: absolute;
     top: -13px;
@@ -1953,5 +1951,3 @@ main#content {
 .day-card--fast::before { background: linear-gradient(90deg, #2dd4bf, #0d9488); box-shadow: 0 2px 8px rgba(8, 80, 74, 0.4); }
 .day-card--fast .date { color: #0f766e; }
 :root[data-theme='dark'] .day-card--fast .date { color: #5eead4; }
-.day-card--fastlite { border: 1.5px solid rgba(13, 148, 136, 0.55); }
-.day-card--fastlite::before { background: rgba(13, 148, 136, 0.85); font-weight: 700; }

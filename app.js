@@ -105,13 +105,7 @@ const STRINGS = {
         prayedAriaLabel: (name) => `Отбележи ${name} като изпълнен`,
         jumahMubarak: '🕌 Джума мубарек',
         ramadanRibbon: '🌙 Рамазан мубарек',
-        fastArafah: '⛰️ Арафат – препоръчителен пост',
-        fastAshura: '🤲 Ашура – препоръчителен пост',
         fastWhite: '⚪ Бял ден – препоръчителен пост',
-        fastShawwal: '🥛 Шеввал – препоръчителен пост',
-        fastDhulHijjah: '🕋 Зул-хиджа – препоръчителен пост',
-        fastMonday: '🌙 Понеделник – препоръчителен пост',
-        fastThursday: '🌙 Четвъртък – препоръчителен пост',
         eidRibbon: '🎉 Байрям мубарек',
         dayYesterday: 'Вчера',
         dayTomorrow: 'Утре',
@@ -239,13 +233,7 @@ const STRINGS = {
         prayedAriaLabel: (name) => `Mark ${name} as prayed`,
         jumahMubarak: '🕌 Jumu’ah Mubarak',
         ramadanRibbon: '🌙 Ramadan Mubarak',
-        fastArafah: '⛰️ Arafah – recommended fast',
-        fastAshura: '🤲 Ashura – recommended fast',
         fastWhite: '⚪ White Day – recommended fast',
-        fastShawwal: '🥛 Shawwal – recommended fast',
-        fastDhulHijjah: '🕋 Dhu al-Hijjah – recommended fast',
-        fastMonday: '🌙 Monday – recommended fast',
-        fastThursday: '🌙 Thursday – recommended fast',
         eidRibbon: '🎉 Eid Mubarak',
         dayYesterday: 'Yesterday',
         dayTomorrow: 'Tomorrow',
@@ -1517,29 +1505,20 @@ function getRecommendedNoteHtml(ishaStart, firstThirdEnd, midnight, fajr) {
     return `<button type="button" class="recommended-note" data-open-recommended-info data-isha-start="${ishaStart}" data-first-third="${firstThirdEnd}" data-midnight="${midnight}" aria-label="${strings.recommendedInfoAriaLabel}">${RECOMMENDED_ICON_SVG}<span>${text}</span></button>`;
 }
 
-// Days that are good for voluntary fasting (shown with a teal card, like Jumu'ah has gold).
-// Returns { kind: 'fast' | 'fastlite', label } or null. Ramadan, Eid, Eid al-Adha and the three
-// Tashreeq days are never listed (fasting is forbidden or already obligatory), and Fridays keep
-// their Jumu'ah card. Mondays and Thursdays are a weekly Sunnah, so they get the lighter style.
+// The White Days (13th, 14th and 15th of each Hijri month) are marked with a teal card, like
+// Jumu'ah has a gold one. Returns { kind, label } or null. Ramadan, Eid and the Eid al-Adha /
+// Tashreeq days are never marked (fasting is obligatory there or forbidden), and Fridays keep
+// their Jumu'ah card.
 function getFastingInfo(fullDate, strings) {
     if (fullDate.getDay() === 5 || getRamadanPeriod(fullDate) || getEidInfo(fullDate)) {
         return null;
     }
-    const h = window.HijriUtil && HijriUtil.supported ? HijriUtil.shifted(fullDate) : null;
-    if (h) {
-        if (h.m === 12 && h.d >= 10) return null; // Eid al-Adha and Tashreeq
-        if (h.m === 10 && h.d === 1) return null; // Eid al-Fitr
-        if (h.m === 12 && h.d === 9) return { kind: 'fast', label: strings.fastArafah };
-        if (h.m === 1 && (h.d === 9 || h.d === 10)) return { kind: 'fast', label: strings.fastAshura };
-        if ([13, 14, 15].includes(h.d) && h.m !== 9 && h.m !== 12) {
-            return { kind: 'fast', label: strings.fastWhite };
-        }
-        if (h.m === 10 && h.d >= 2 && h.d <= 7) return { kind: 'fast', label: strings.fastShawwal };
-        if (h.m === 12 && h.d <= 8) return { kind: 'fast', label: strings.fastDhulHijjah };
+    if (!window.HijriUtil || !HijriUtil.supported) {
+        return null;
     }
-    const weekday = fullDate.getDay();
-    if (weekday === 1) return { kind: 'fastlite', label: strings.fastMonday };
-    if (weekday === 4) return { kind: 'fastlite', label: strings.fastThursday };
+    const h = HijriUtil.shifted(fullDate);
+    if (h.m === 9 || h.m === 12) return null; // Ramadan; Dhu al-Hijjah has Eid al-Adha and Tashreeq
+    if (h.d >= 13 && h.d <= 15) return { kind: 'fast', label: strings.fastWhite };
     return null;
 }
 
