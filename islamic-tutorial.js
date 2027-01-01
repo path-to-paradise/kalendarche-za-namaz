@@ -17,7 +17,7 @@
     };
 
     Onboarding.createTutorial({
-        id: 'islamic', order: 4, version: '1', texts: texts, replayId: 'islamic-tutorial-replay',
+        id: 'islamic', order: 4, version: '1', texts: texts,
         openReal: function () { var b = document.getElementById('islamic-button'); if (b) b.click(); },
         render: function (el, L) {
             el.appendChild(h('div', 'whatsnew-emoji', '\uD83D\uDCC5'));

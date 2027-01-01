@@ -21,7 +21,7 @@
     // Event names and the saved flag keep their original names so the admin panel stays in sync.
     // Bump `version` to show this tutorial again to everyone.
     Onboarding.createTutorial({
-        id: 'check', order: 2, version: '2', texts: texts, replayId: 'tutorial-replay',
+        id: 'check', order: 2, version: '2', texts: texts,
         seenKey: 'tutorial-prayed-seen', eventBase: 'tutorial',
         render: function (el, L) {
             el.appendChild(h('div', 'whatsnew-emoji', '\u2705'));

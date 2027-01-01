@@ -18,17 +18,27 @@
         document.dispatchEvent(new CustomEvent('app-track', { detail: { type: type, detail: detail || '' } }));
     }
 
+    // The admin can queue a tutorial for a person. The server tells the app on startup
+    // (see trackVisit in love-popup.js) and the matching "seen" flag is cleared here, so
+    // the tutorial becomes pending again. We wait a few seconds for that answer.
+    var keys = {};
+    var waitingForServer = true;
+    setTimeout(function () { waitingForServer = false; }, 4000);
+
+    function applyServerTutorials(ids) {
+        (ids || []).forEach(function (id) {
+            if (keys[id]) { try { localStorage.removeItem(keys[id]); } catch (e) {} }
+        });
+        waitingForServer = false;
+    }
+
     function run() {
         items.sort(function (a, b) { return a.order - b.order; });
-        var pending = null;
-        for (var i = 0; i < items.length; i++) {
-            if (!items[i].isDone()) { pending = items[i]; break; }
-        }
-        if (!pending) return;
         var tries = 0;
         var timer = setInterval(function () {
             tries += 1;
             var busy =
+                waitingForServer ||
                 document.getElementById('splash') ||
                 document.querySelector('.lp-overlay') ||
                 document.querySelector('.modal:not([hidden])') ||
@@ -36,7 +46,10 @@
                 !document.querySelector('.swiper-slide .prayer-check');
             if (!busy && tries > 2) {
                 clearInterval(timer);
-                pending.start();
+                // Pick at start time: the first item that is not done yet.
+                for (var i = 0; i < items.length; i++) {
+                    if (!items[i].isDone()) { items[i].start(); break; }
+                }
             } else if (tries > 360) {
                 clearInterval(timer);
             }
@@ -46,11 +59,12 @@
 
     // A tutorial is ONE short card: a title, one sentence, an optional "try it" toy,
     // and two buttons. It can always be skipped (Skip button or the X).
-    // cfg: { id, order, version, texts:{bg,en}, render(el, L), openReal(), replayId,
+    // cfg: { id, order, version, texts:{bg,en}, render(el, L), openReal(),
     //        seenKey, eventBase, track }
     // texts.<lang> needs: skip, primary (+ whatever render() uses).
     function createTutorial(cfg) {
         var SEEN_KEY = cfg.seenKey || 'tutorial-' + cfg.id + '-seen';
+        keys[cfg.id] = SEEN_KEY;
         var eventBase = cfg.eventBase || cfg.id + '_tutorial';
         var modal, body, closeBtn, skipBtn, primaryBtn, L;
 
@@ -98,17 +112,6 @@
             modal.hidden = false;
         }
 
-        if (cfg.replayId) {
-            var replay = document.getElementById(cfg.replayId);
-            if (replay) {
-                replay.addEventListener('click', function () {
-                    var settings = document.getElementById('settings-modal');
-                    if (settings) settings.hidden = true;
-                    open();
-                });
-            }
-        }
-
         Onboarding.register({
             order: cfg.order,
             isDone: function () { return get(SEEN_KEY) === cfg.version; },
@@ -118,6 +121,7 @@
 
     var Onboarding = {
         register: function (item) { items.push(item); },
+        applyServerTutorials: applyServerTutorials,
         createTutorial: createTutorial,
         h: h
     };

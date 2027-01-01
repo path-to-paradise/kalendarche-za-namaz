@@ -114,10 +114,13 @@ export default {
                 version: String(b.version || '').slice(0, 20) || old.version || '',
                 events: old.events || [],
                 settings: b.settings ? cleanSettings(b.settings) : old.settings || {},
-                prayed: b.prayed ? mergePrayed(old.prayed, cleanPrayed(b.prayed)) : old.prayed || {}
+                prayed: b.prayed ? mergePrayed(old.prayed, cleanPrayed(b.prayed)) : old.prayed || {},
+                // Tutorials queued from the admin panel are handed over once, then cleared.
+                pendingTutorials: []
             };
+            const deliver = (old.pendingTutorials || []).filter((t) => TUTORIALS.includes(t));
             await env.ANSWERS.put(key, JSON.stringify(rec));
-            return Response.json({ ok: true });
+            return Response.json({ ok: true, tutorials: deliver });
         }
 
         // Popup switch events: tapping "hide" in the popup, or On/Off in Settings.
@@ -224,6 +227,7 @@ async function safeEqual(a, b) {
 // Only people who switched the option on can post or read. Entries are stored under
 // feed:<date>:<prayer>:<deviceId> (one per person/prayer/day, removed when un-marked) and
 // expire after 2 days. Device ids are never sent back to other people.
+const TUTORIALS = ['welcome', 'check', 'tasbih', 'islamic', 'qibla'];
 const FEED_PREFIX = 'feed:';
 const FEEDOPT_PREFIX = 'feedopt:';
 const FEED_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -464,6 +468,22 @@ async function handleAdminApi(request, env, url) {
         return jsonRes({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
     }
 
+    // Queue (or cancel) a tutorial for one person: it is shown the next time they open the app.
+    if (url.pathname === '/api/admin/tutorial') {
+        const creds = hasCredentials(env, cfg);
+        if (creds && !(await isAuthed(request, env, cfg))) return jsonRes({ error: 'Log in first' }, 401);
+        const id = String(b.deviceId || '');
+        const tutorial = String(b.tutorial || '');
+        if (!VALID_ID.test(id) || !TUTORIALS.includes(tutorial)) return jsonRes({ error: 'Bad request' }, 400);
+        const rec = JSON.parse((await env.ANSWERS.get(VISIT_PREFIX + id)) || 'null');
+        if (!rec) return jsonRes({ error: 'Unknown person' }, 404);
+        const set = new Set(rec.pendingTutorials || []);
+        if (b.on === false) set.delete(tutorial); else set.add(tutorial);
+        rec.pendingTutorials = TUTORIALS.filter((t) => set.has(t));
+        await env.ANSWERS.put(VISIT_PREFIX + id, JSON.stringify(rec));
+        return jsonRes({ ok: true, pending: rec.pendingTutorials });
+    }
+
     if (url.pathname === '/api/admin/settings') {
         const creds = hasCredentials(env, cfg);
         const authed = await isAuthed(request, env, cfg);
@@ -609,8 +629,17 @@ tr:hover td{background:var(--alt)}
 .count{margin:.6rem .2rem;color:var(--muted);font-size:.85rem}
 /* People: every field is shown as a labelled card (same as on mobile), laid out in a grid on wide screens. */
 /* Access (login / public) settings */
-.access{padding:1rem 1.2rem;margin-bottom:1rem}
-.access h2{margin:0 0 .6rem;font-size:1.05rem}
+.access{margin:1.4rem 0 1rem}
+.access summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:1rem 1.2rem;font-weight:700;font-size:1.05rem}
+.access summary::-webkit-details-marker{display:none}
+#access-status{margin-right:auto}
+.access summary::after{content:'\25BE';color:var(--muted);transition:transform .2s}
+.access[open] summary::after{transform:rotate(180deg)}
+.access #access-body{padding:0 1.2rem 1.1rem}
+.pinbox{border-color:var(--primary);box-shadow:0 0 0 2px rgba(46,139,87,.25),var(--shadow);margin-bottom:1rem}
+.namebar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.pinbtn{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.25em .9em;font-size:.78rem;font-weight:700}
+.pinbtn.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .acc-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.4rem 0}
 .acc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;margin-top:.6rem}
 .acc-form label{display:block;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.2rem}
@@ -634,6 +663,10 @@ tr:hover td{background:var(--alt)}
 .people td:first-child .name{font-size:1.15rem}
 .people .opens-scroll{max-height:14rem}
 .people .opens{white-space:normal;overflow-wrap:anywhere}
+.tut-btns{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.3rem}
+.tbtn{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.3em .8em;font-size:.8rem;font-weight:700}
+.tbtn.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.tbtn:disabled{opacity:.5}
 @media (max-width:700px){
  thead{display:none}
  table,tbody,tr,td{display:block;width:100%}
@@ -651,20 +684,21 @@ tr:hover td{background:var(--alt)}
  <div class="actions"><button class="btn" id="refresh">Refresh</button><button class="btn" id="csv">Export CSV</button></div>
 </div></header>
 <main>
- <div class="card access" id="access"></div>
  <div class="stats" id="stats"></div>
- <div class="bargroup" title="Share of Yes answers"><i id="bar"></i></div>
  <div class="tools">
   <input class="search" id="q" type="search" placeholder="Search name, IP, country, device...">
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
+ <h2 class="sec" id="pinhead" hidden>&#128204; Pinned</h2>
+ <div class="card pinbox" id="pinbox" hidden><table class="people"><tbody id="pinrows"></tbody></table></div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table class="people"><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>App version</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table class="people"><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>App version</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
  <div class="pager" id="pager"></div>
  <div class="count" id="count"></div>
+ <details class="card access" id="access"><summary><span>Admin access</span><span id="access-status"></span></summary><div id="access-body"></div></details>
 </main>
 <script>
 var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits; var AUTH = __AUTH__;
@@ -709,15 +743,10 @@ function visible(){var q=state.q.toLowerCase();
   if(x===y)return 0; return (x>y?1:-1)*state.dir});
  return out}
 
-function renderStats(){var yes=DATA.filter(function(a){return a.answer==='yes'}).length,total=DATA.length;
+function renderStats(){
  var people={}; DATA.forEach(function(a){people[a.deviceId||a.ip]=1}); VISITS.forEach(function(v){people[v.deviceId]=1});
- var opens=VISITS.reduce(function(n,v){return n+v.count},0);
- var last=DATA.reduce(function(m,a){return a.receivedAt>m?a.receivedAt:m},'');
  var box=$('stats'); box.textContent='';
- [['Total answers',total,''],['Yes',yes,'yes'],['No',total-yes,''],['People',Object.keys(people).length,''],['App opens',opens,'']].forEach(function(s){
-  var d=el('div','stat '+s[2]); d.appendChild(el('div','n',s[1])); d.appendChild(el('div','l',s[0])); box.appendChild(d)});
- var d=el('div','stat small'); d.appendChild(el('div','n',last?ago(new Date(last)):'-')); d.appendChild(el('div','l','Last answer')); box.appendChild(d);
- $('bar').style.width=(total?Math.round(yes/total*100):0)+'%'}
+ var d=el('div','stat'); d.appendChild(el('div','n',Object.keys(people).length)); d.appendChild(el('div','l','People using the app')); box.appendChild(d)}
 
 function renderHead(){var h=$('head'); h.textContent='';
  COLS.forEach(function(c){var th=el('th',state.sort===c[0]?'sorted':'',c[1]);
@@ -786,6 +815,18 @@ function tutorialCell(v,doneType,skipType){doneType=doneType||'tutorial_done'; s
  box.appendChild(el('span','badge '+(ok?'b-yes':'b-no'),ok?'Completed':'Skipped'));
  box.appendChild(el('div','muted',new Date(last.t).toLocaleString()+(last.detail?' \u00B7 '+last.detail:'')));
  return box}
+var TUTS=[['welcome','Welcome'],['check','Checkmarks'],['tasbih','Tasbih'],['islamic','Calendar'],['qibla','Qibla']];
+function tutorialAdminCell(v){var box=el('div','tut-admin');
+ if(!AUTH.canConfigure){box.appendChild(el('span','muted','Log in to queue tutorials.')); return box}
+ var pend=v.pendingTutorials||[], row=el('div','tut-btns');
+ TUTS.forEach(function(t){var on=pend.indexOf(t[0])>-1, b=el('button','tbtn'+(on?' on':''),(on?'\u2713 ':'')+t[1]); b.type='button';
+  b.title=on?'Queued \u2013 shown on their next open. Click to cancel.':'Show this tutorial again the next time they open the app';
+  b.onclick=function(){b.disabled=true; apost('/api/admin/tutorial',{deviceId:v.deviceId,tutorial:t[0],on:!on}).then(function(j){
+   if(j.ok){v.pendingTutorials=j.pending; renderPeople()} else {b.disabled=false; alert(j.error||'Could not save')}})};
+  row.appendChild(b)});
+ box.appendChild(row);
+ box.appendChild(el('div','muted',pend.length?'\u2713 = shown the next time they open the app':'Tap one to show it on their next open'));
+ return box}
 var PRAYER_NAMES={fajr:'Fajr',dhuhr:'Dhuhr',asr:'Asr',maghrib:'Maghrib',isha:'Isha',duha:'Duha',tahajjud:'Tahajjud'}, OBLIGATORY=['fajr','dhuhr','asr','maghrib','isha'];
 function prayedCell(v){var p=v.prayed||{}, days=Object.keys(p).filter(function(d){return p[d].length}).sort().reverse(), open=false, box=el('div','opens');
  if(!days.length){box.appendChild(el('span','muted','None')); return box}
@@ -815,15 +856,15 @@ function settingsCell(v){return logCell(v,['settings_open','setting_change'],fun
  Object.keys(SETTING_NAMES).forEach(function(k){if(s[k]!==undefined&&s[k]!=='')box.appendChild(el('div','muted',SETTING_NAMES[k]+': '+s[k]))});
  return box})}
 
-function renderPeople(){var body=$('prows'); body.textContent='';
- var q=state.q.toLowerCase(), latest={}, tally={};
- DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a;
-  var t=tally[k]||(tally[k]={yes:0,no:0}); if(a.answer==='yes')t.yes++; else t.no++});
- var all=VISITS.filter(function(v){return !q||[v.name,v.ip,v.country,v.userAgent,device(v.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
- var list=paginate(all,'ppage','psize','ppager',renderPeople);
- list.forEach(function(v){var tr=el('tr'),la=latest[v.deviceId];
+/* Pinned people stay at the top (saved in this browser). */
+function getPins(){try{return JSON.parse(localStorage.getItem('adminPinned'))||[]}catch(e){return []}}
+function setPins(a){try{localStorage.setItem('adminPinned',JSON.stringify(a))}catch(e){}}
+function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId];
   function cell(label,node){var td=el('td'); td.setAttribute('data-l',label); td.appendChild(typeof node==='string'?document.createTextNode(node):node); tr.appendChild(td)}
-  cell('Name',el('span','name',v.name||'(no name yet)'));
+  var nm=el('div','namebar'); nm.appendChild(el('span','name',(isPinned?'\uD83D\uDCCC ':'')+(v.name||'(no name yet)')));
+  var pb=el('button','pinbtn'+(isPinned?' on':''),isPinned?'Unpin':'Pin to top'); pb.type='button';
+  pb.onclick=function(){var p=getPins(),i=p.indexOf(v.deviceId); if(i>-1)p.splice(i,1); else p.push(v.deviceId); setPins(p); renderPeople()};
+  nm.appendChild(pb); cell('Name',nm);
   cell('Opens',el('span','badge b-pwa',String(v.count)));
   var tl=tally[v.deviceId]||{yes:0,no:0};
   cell('Yes',el('span','badge b-yes',String(tl.yes)));
@@ -851,8 +892,22 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('Calendar tutorial',tutorialCell(v,'islamic_tutorial_done','islamic_tutorial_skip'));
   cell('Tasbih tutorial',tutorialCell(v,'tasbih_tutorial_done','tasbih_tutorial_skip'));
   cell('Qibla tutorial',tutorialCell(v,'qibla_tutorial_done','qibla_tutorial_skip'));
-  body.appendChild(tr)});
- $('pempty').hidden=all.length>0}
+  cell('Show tutorial again',tutorialAdminCell(v));
+  return tr}
+
+function renderPeople(){var body=$('prows'); body.textContent='';
+ var q=state.q.toLowerCase(), latest={}, tally={};
+ DATA.forEach(function(a){var k=a.deviceId||a.ip; if(!latest[k]||a.receivedAt>latest[k].receivedAt)latest[k]=a;
+  var t=tally[k]||(tally[k]={yes:0,no:0}); if(a.answer==='yes')t.yes++; else t.no++});
+ var matches=VISITS.filter(function(v){return !q||[v.name,v.ip,v.country,v.userAgent,device(v.userAgent)].join(' ').toLowerCase().indexOf(q)>-1});
+ var pins=getPins();
+ var pinned=matches.filter(function(v){return pins.indexOf(v.deviceId)>-1}).sort(function(a,b){return pins.indexOf(b.deviceId)-pins.indexOf(a.deviceId)});
+ var rest=matches.filter(function(v){return pins.indexOf(v.deviceId)<0});
+ var pb=$('pinrows'); pb.textContent=''; pinned.forEach(function(v){pb.appendChild(personRow(v,latest,tally,true))});
+ $('pinhead').hidden=$('pinbox').hidden=!pinned.length;
+ var list=paginate(rest,'ppage','psize','ppager',renderPeople);
+ list.forEach(function(v){body.appendChild(personRow(v,latest,tally,false))});
+ $('pempty').hidden=matches.length>0}
 
 function render(){renderStats();renderPeople();renderHead();renderRows();$('upd').textContent='Updated '+new Date().toLocaleTimeString()}
 
@@ -871,10 +926,10 @@ function apost(path,body){return fetch(path,{method:'POST',headers:{'Content-Typ
  .then(function(r){return r.json().catch(function(){return {}}).then(function(j){j.httpStatus=r.status;return j})})}
 function field(id,label,type,ph){var w=el('div'),l=el('label','',label),i=el('input'); i.id=id; i.type=type; i.placeholder=ph||''; i.autocomplete=type==='password'?'new-password':'off'; w.appendChild(l); w.appendChild(i); return w}
 function renderAccess(){
- var box=$('access'); box.textContent='';
- box.appendChild(el('h2','','Admin access'));
+ var box=$('access-body'); box.textContent='';
+ var badge=el('span','badge '+(AUTH.public?'b-no':'b-pwa'),AUTH.public?'Public':'Private'); var ss=$('access-status'); ss.textContent=''; ss.appendChild(badge);
  var st=el('div','acc-row');
- st.appendChild(el('span','badge '+(AUTH.public?'b-no':'b-pwa'),AUTH.public?'Public \u2013 anyone with the link can view':'Private \u2013 login required'));
+ st.appendChild(el('span','muted',AUTH.public?'Public \u2013 anyone with the link can view':'Private \u2013 login required'));
  if(AUTH.loggedIn) st.appendChild(el('span','muted','Logged in'+(AUTH.email?' as '+AUTH.email:'')));
  box.appendChild(st);
  if(!AUTH.canConfigure){
@@ -905,6 +960,7 @@ function renderAccess(){
  if(AUTH.recoveryLogin) box.appendChild(el('p','muted','The Cloudflare secrets ADMIN_USER / ADMIN_PASSWORD also work as a recovery login.'));
 }
 renderAccess();
+if(!AUTH.hasCredentials)$('access').open=true; /* open it when no login exists yet */
 render();
 </script></body></html>`;
 

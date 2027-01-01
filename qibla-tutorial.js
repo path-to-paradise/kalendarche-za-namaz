@@ -17,7 +17,7 @@
     };
 
     Onboarding.createTutorial({
-        id: 'qibla', order: 5, version: '1', texts: texts, replayId: 'qibla-tutorial-replay',
+        id: 'qibla', order: 5, version: '1', texts: texts,
         openReal: function () { var b = document.getElementById('qibla-button'); if (b) b.click(); },
         render: function (el, L) {
             el.appendChild(h('div', 'whatsnew-emoji', '\uD83E\uDDED'));

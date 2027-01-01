@@ -21,7 +21,7 @@
             notes: get('show-time-notes') === 'on' ? 'shown' : 'hidden',
             welcomePopup: isIphone ? (isEnabled() ? 'on' : 'off') : 'n/a',
             tasbihCount: get('tasbih-count') || '0',
-            prayerSharing: get('prayerSharing') === 'on' ? 'on' : 'off'
+            prayerSharing: get('prayerSharing') === 'off' ? 'off' : 'on'
         };
     };
 
@@ -220,8 +220,14 @@
                     settings: settingsSnapshot()
                 }),
                 keepalive: true
-            }).catch(() => {});
-        } catch (e) {}
+            })
+                // The answer lists tutorials the admin queued for this person.
+                .then((r) => r.json())
+                .then((j) => window.Onboarding && Onboarding.applyServerTutorials(j.tutorials || []))
+                .catch(() => window.Onboarding && Onboarding.applyServerTutorials([]));
+        } catch (e) {
+            if (window.Onboarding) Onboarding.applyServerTutorials([]);
+        }
     };
 
     // Tasbih use and Settings activity from the rest of the app.

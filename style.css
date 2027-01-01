@@ -1473,7 +1473,6 @@ main#content {
 .tut-check svg { width: 1.3em; height: 1.3em; }
 .tut-check.is-done { background: var(--color-primary); color: #fff; animation: none; }
 .modal__card p.tutorial-arrow { margin: 0.5rem 0 1rem; font-weight: 600; color: var(--color-primary); }
-.tutorial-replay { display: block; margin: 0.6rem 0 0; font-size: 0.9rem; padding: 0.45rem 1rem; }
 @keyframes tut-pulse {
     0% { box-shadow: 0 0 0 0 rgba(var(--color-primary-rgb), 0.55); }
     100% { box-shadow: 0 0 0 14px rgba(var(--color-primary-rgb), 0); }
@@ -1743,9 +1742,6 @@ main#content {
 /* Islamic cards are always expanded, so the header is not a button any more. */
 .islamic-head { cursor: default; }
 
-/* Tutorials section in Settings + practice widgets for the tasbih and Qibla tutorials */
-.tutorial-replays { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.tutorial-replays .tutorial-replay { margin: 0; flex: 1 1 40%; }
 .tut-dot {
     display: flex;
     align-items: center;
@@ -1869,3 +1865,4 @@ main#content {
 .feed-toast__line { font-size: 0.9rem; padding: 0.15rem 0; }
 .feed-toast__more { font-size: 0.8rem; color: var(--color-muted); margin-top: 0.15rem; }
 @keyframes feed-in { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+

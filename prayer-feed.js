@@ -1,11 +1,13 @@
 (function () {
     'use strict';
 
-    // Opt-in sharing of completed prayers. When "Prayer sharing" is on in Settings:
-    //  * marking one of the five prayers as done tells other people who also switched it on,
+    // Sharing of completed prayers. When "Prayer sharing" is on in Settings:
+    //  * marking one of the five prayers as done tells other people who also have it on,
     //  * and when you open the app you get a small notification about what they completed.
-    // It is OFF by default, and switching it off removes what you shared.
+    // It is ON by default (a one-time notice tells people so), and switching it off
+    // removes what you shared.
     var KEY = 'prayerSharing';
+    var NOTICE_KEY = 'prayerSharingNotice';
     var SEEN_KEY = 'feedLastSeen';
     var NAME_KEY = 'love-popup-name';
     var DEVICE_KEY = 'love-popup-device';
@@ -14,7 +16,7 @@
 
     function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-    function enabled() { return get(KEY) === 'on'; }
+    function enabled() { return get(KEY) !== 'off'; }
     function deviceId() {
         var id = get(DEVICE_KEY);
         if (!id) {
@@ -73,7 +75,7 @@
         return names[item.key] || item.key;
     }
 
-    function show(items) {
+    function toast(titleText, lines, moreText, actionText, onAction) {
         var S = t();
         var old = document.querySelector('.feed-toast');
         if (old) old.remove();
@@ -83,7 +85,7 @@
         var head = document.createElement('div');
         head.className = 'feed-toast__head';
         var title = document.createElement('strong');
-        title.textContent = '\uD83E\uDD32 ' + S.feedTitle;
+        title.textContent = '\uD83E\uDD32 ' + titleText;
         var close = document.createElement('button');
         close.type = 'button';
         close.className = 'feed-toast__close';
@@ -92,21 +94,51 @@
         head.appendChild(title);
         head.appendChild(close);
         box.appendChild(head);
-        items.slice(0, 5).forEach(function (it) {
+        lines.forEach(function (text) {
             var line = document.createElement('div');
             line.className = 'feed-toast__line';
-            line.textContent = S.feedLine(it.name || S.feedAnon, prayerLabel(it));
+            line.textContent = text;
             box.appendChild(line);
         });
-        if (items.length > 5) {
+        if (moreText) {
             var more = document.createElement('div');
             more.className = 'feed-toast__more';
-            more.textContent = S.feedMore(items.length - 5);
+            more.textContent = moreText;
             box.appendChild(more);
         }
+        if (actionText) {
+            var act = document.createElement('button');
+            act.type = 'button';
+            act.className = 'feed-toast__action';
+            act.textContent = actionText;
+            act.addEventListener('click', function () { clearTimeout(timer); box.remove(); onAction(); });
+            box.appendChild(act);
+        }
         document.body.appendChild(box);
-        var timer = setTimeout(function () { box.remove(); }, 12000);
+        var timer = setTimeout(function () { box.remove(); }, actionText ? 20000 : 12000);
         close.addEventListener('click', function () { clearTimeout(timer); box.remove(); });
+    }
+
+    function show(items) {
+        var S = t();
+        toast(
+            S.feedTitle,
+            items.slice(0, 5).map(function (it) {
+                return S.feedLine(it.name || S.feedAnon, prayerLabel(it));
+            }),
+            items.length > 5 ? S.feedMore(items.length - 5) : ''
+        );
+    }
+
+    // Sharing is on by default: register this device once (no popup while the app is
+    // still in test mode - add a one-time notice here before the app goes public).
+    function registerDefaultSharing() {
+        if (get(NOTICE_KEY)) return;
+        set(NOTICE_KEY, '1');
+        if (get(KEY) === 'off') return; // they already chose
+        set(KEY, 'on');
+        if (!get(SEEN_KEY)) set(SEEN_KEY, new Date().toISOString());
+        post('/api/feed/optin', { deviceId: deviceId(), on: true });
     }
 
     function check() {
@@ -132,6 +164,7 @@
         tries += 1;
         if (!document.getElementById('splash') || tries > 40) {
             clearInterval(timer);
+            registerDefaultSharing();
             check();
         }
     }, 500);

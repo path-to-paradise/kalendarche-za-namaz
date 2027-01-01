@@ -17,7 +17,7 @@
     };
 
     Onboarding.createTutorial({
-        id: 'tasbih', order: 3, version: '1', texts: texts, replayId: 'tasbih-tutorial-replay',
+        id: 'tasbih', order: 3, version: '1', texts: texts,
         openReal: function () { var b = document.getElementById('tasbih-button'); if (b) b.click(); },
         render: function (el, L) {
             el.appendChild(h('div', 'whatsnew-emoji', '\uD83D\uDCFF'));
