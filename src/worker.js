@@ -163,7 +163,9 @@ export default {
                 settings: b.settings ? cleanSettings(b.settings) : old.settings || {},
                 prayed: b.prayed ? mergePrayed(old.prayed, cleanPrayed(b.prayed)) : old.prayed || {},
                 // Tutorials queued from the admin panel are handed over once, then cleared.
-                pendingTutorials: []
+                pendingTutorials: [],
+                // A city set from the admin panel is handed over once, then cleared.
+                pendingCity: ''
             };
             // Keep every other field (notification log, delivery marker, ...) that this handler does not manage.
             for (const k of Object.keys(old)) if (!(k in rec)) rec[k] = old[k];
@@ -174,7 +176,8 @@ export default {
             applyCity(rec, b.settings, now);
             const deliver = (old.pendingTutorials || []).filter((t) => TUTORIALS.includes(t));
             await env.ANSWERS.put(key, JSON.stringify(rec));
-            return Response.json({ ok: true, tutorials: deliver, popupOff: !!rec.popupOff });
+            const setCity = CITIES[old.pendingCity] ? old.pendingCity : '';
+            return Response.json({ ok: true, tutorials: deliver, popupOff: !!rec.popupOff, setCity });
         }
 
         // Popup switch events: tapping "hide" in the popup, or On/Off in Settings.
@@ -317,6 +320,58 @@ async function safeEqual(a, b) {
 // feed:<date>:<prayer>:<deviceId> (one per person/prayer/day, removed when un-marked) and
 // expire after 2 days. Device ids are never sent back to other people.
 const TUTORIALS = ['welcome', 'check', 'tasbih', 'islamic', 'qibla'];
+// The cities in the app's city list (value -> name); the admin panel can set a person's city.
+const CITIES = {
+    aytos: "Айтос",
+    balchik: "Балчик",
+    blagoevgrad: "Благоевград",
+    burgas: "Бургас",
+    byala: "Бяла",
+    varna: "Варна",
+    velikipreslav: "Велики Преслав",
+    velikotarnovo: "Велико Търново",
+    velingrad: "Велинград",
+    gornaoryahovitsa: "Горна Оряховица",
+    gotzedelchev: "Гоце Делчев",
+    dobrich: "Добрич",
+    isperih: "Исперих",
+    kavarna: "Каварна",
+    kaolinovo: "Каолиново",
+    karlovo: "Карлово",
+    karnobat: "Карнобат",
+    kneja: "Кнежа",
+    kotel: "Котел",
+    krumovgrad: "Крумовград",
+    kubrat: "Кубрат",
+    kardjali: "Кърджали",
+    lovech: "Ловеч",
+    madan: "Мадан",
+    montana: "Монтана",
+    nikipol: "Никопол",
+    novazagora: "Нова Загора",
+    novipazar: "Нови пазар",
+    pazardzhik: "Пазарджик",
+    pleven: "Плевен",
+    plovdiv: "Пловдив",
+    provadiya: "Провадия",
+    razgrad: "Разград",
+    ruse: "Русе",
+    svistov: "Свищов",
+    silistra: "Силистра",
+    sitovo: "Ситово",
+    sliven: "Сливен",
+    smolyan: "Смолян",
+    sofia: "София",
+    starazagora: "Стара Загора",
+    tvarditza: "Твърдица",
+    targoviste: "Търговище",
+    harmanli: "Харманли",
+    haskovo: "Хасково",
+    shumen: "Шумен",
+    yakoruda: "Якоруда",
+    yambol: "Ямбол"
+};
+
 const FEED_PREFIX = 'feed:';
 const FEEDOPT_PREFIX = 'feedopt:';
 const FEED_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -606,6 +661,20 @@ async function handleAdminApi(request, env, url) {
         return jsonRes({ ok: true, pending: rec.pendingTutorials });
     }
 
+    // Set (or cancel) a person's city: it is applied the next time they open the app.
+    if (url.pathname === '/api/admin/city') {
+        const creds = hasCredentials(env, cfg);
+        if (creds && !(await isAuthed(request, env, cfg))) return jsonRes({ error: 'Log in first' }, 401);
+        const id = String(b.deviceId || '');
+        const city = String(b.city || '');
+        if (!VALID_ID.test(id) || (city && !CITIES[city])) return jsonRes({ error: 'Bad request' }, 400);
+        const rec = JSON.parse((await env.ANSWERS.get(VISIT_PREFIX + id)) || 'null');
+        if (!rec) return jsonRes({ error: 'Unknown person' }, 404);
+        rec.pendingCity = city;
+        await env.ANSWERS.put(VISIT_PREFIX + id, JSON.stringify(rec));
+        return jsonRes({ ok: true, pendingCity: city });
+    }
+
     // Switch the welcome ("love") popup on or off for one person.
     if (url.pathname === '/api/admin/popup') {
         const creds = hasCredentials(env, cfg);
@@ -734,7 +803,8 @@ async function attachPending(env, visits) {
 function renderAdmin(answers, visits, auth) {
     const data = JSON.stringify({ answers, visits }).replace(/</g, '\\u003c');
     const authJson = JSON.stringify(auth).replace(/</g, '\\u003c');
-    return ADMIN_HTML.replace('__DATA__', () => data).replace('__AUTH__', () => authJson);
+    const citiesJson = JSON.stringify(CITIES).replace(/</g, '\\u003c');
+    return ADMIN_HTML.replace('__DATA__', () => data).replace('__AUTH__', () => authJson).replace('__CITIES__', () => citiesJson);
 }
 
 const ADMIN_HTML = String.raw`<!DOCTYPE html>
@@ -840,6 +910,7 @@ tr:hover td{background:var(--alt)}
 .people .opens{white-space:normal;overflow-wrap:anywhere}
 .tut-btns{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.3rem}
 .tbtn{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.3em .8em;font-size:.8rem;font-weight:700}
+.city-row{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.3rem}.city-pick{max-width:100%;padding:.3em .6em;border:1px solid var(--border);border-radius:.6rem;background:var(--surface);color:var(--text);font:inherit;font-size:.85rem}.city-queued{margin-top:.3rem;color:var(--primary);font-weight:700;font-size:.85rem}
 .tbtn.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .tbtn:disabled{opacity:.5}
 @media (max-width:700px){
@@ -867,7 +938,7 @@ tr:hover td{background:var(--alt)}
  <h2 class="sec" id="pinhead" hidden>&#128204; Pinned</h2>
  <div class="card pinbox" id="pinbox" hidden><table class="people"><tbody id="pinrows"></tbody></table></div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table class="people"><thead><tr><th>Name</th><th>Last opened</th><th>App version</th><th>Device</th><th>Prayers marked</th><th>Feature usage</th><th>Notifications</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table class="people"><thead><tr><th>Name</th><th>Last opened</th><th>App version</th><th>Device</th><th>Prayers marked</th><th>Feature usage</th><th>Notifications</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th><th>Set city</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -876,7 +947,7 @@ tr:hover td{background:var(--alt)}
  <details class="card access" id="access"><summary><span>Admin access</span><span id="access-status"></span></summary><div id="access-body"></div></details>
 </main>
 <script>
-var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits; var AUTH = __AUTH__;
+var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits; var AUTH = __AUTH__; var CITIES = __CITIES__;
 var state = {filter:'all', q:'', sort:'receivedAt', dir:-1, page:1, size:10, ppage:1, psize:10};
 // Returns the slice for the current page and draws the pager controls into box.
 function paginate(all, pk, sk, box, redraw){
@@ -1051,6 +1122,20 @@ function notifCell(v){var log=notifLogOf(v).reverse(), pend=v.pending||[], open=
   tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=3}
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
+/* Set a person's city from here; it is applied the next time they open the app. */
+function cityAdminCell(v){var box=el('div','city-admin');
+ if(!AUTH.canConfigure){box.appendChild(el('span','muted','Log in to set the city.')); return box}
+ var current=v.city||(v.settings&&(v.settings.cityName||v.settings.city))||'-';
+ box.appendChild(el('div','','Now: '+current));
+ if(v.pendingCity&&CITIES[v.pendingCity]){var q=el('div','city-queued','\u23F3 Queued: '+CITIES[v.pendingCity]+' \u2013 applied on their next open');
+  var cancel=el('button','otoggle','Cancel'); cancel.type='button'; cancel.onclick=function(){apost('/api/admin/city',{deviceId:v.deviceId,city:''}).then(function(j){if(j.ok){v.pendingCity='';renderPeople()}else alert(j.error||'Could not save')})};
+  q.appendChild(document.createTextNode(' ')); q.appendChild(cancel); box.appendChild(q)}
+ var row=el('div','city-row'), sel=el('select','city-pick'); sel.appendChild(new Option('Choose a city\u2026',''));
+ Object.keys(CITIES).forEach(function(code){sel.appendChild(new Option(CITIES[code],code))});
+ var btn=el('button','tbtn','Set city'); btn.type='button';
+ btn.onclick=function(){if(!sel.value)return; btn.disabled=true; apost('/api/admin/city',{deviceId:v.deviceId,city:sel.value}).then(function(j){
+  if(j.ok){v.pendingCity=j.pendingCity;renderPeople()}else{btn.disabled=false;alert(j.error||'Could not save')}})};
+ row.appendChild(sel); row.appendChild(btn); box.appendChild(row); return box}
 var TUTS=[['welcome','Welcome'],['check','Checkmarks'],['tasbih','Tasbih'],['islamic','Calendar'],['qibla','Qibla']];
 function tutorialAdminCell(v){var box=el('div','tut-admin');
  if(!AUTH.canConfigure){box.appendChild(el('span','muted','Log in to queue tutorials.')); return box}
@@ -1141,6 +1226,7 @@ function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId
   cell('Tasbih tutorial',tutorialCell(v,'tasbih_tutorial_done','tasbih_tutorial_skip'));
   cell('Qibla tutorial',tutorialCell(v,'qibla_tutorial_done','qibla_tutorial_skip'));
   cell('Show tutorial again',tutorialAdminCell(v));
+  cell('Set city',cityAdminCell(v));
   return tr}
 
 function renderPeople(){var body=$('prows'); body.textContent='';

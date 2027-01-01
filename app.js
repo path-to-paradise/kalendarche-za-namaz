@@ -971,14 +971,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupRecommendedTimesInfo();
     setupCookieConsent();
 
-    let selectedCity = localStorage.getItem('selectedCity');
-    const selectedCityElement = document.querySelector('#selected-city');
-
-    if (!selectedCity) {
-        selectedCity =
-            selectedCityElement.options[selectedCityElement.selectedIndex]
-                .value;
+    // Gotse Delchev is the default city. Bumping CITY_DEFAULT_VERSION switches EVERY device
+    // to DEFAULT_CITY once, whatever it had selected before; afterwards people can change it freely.
+    const DEFAULT_CITY = 'gotzedelchev';
+    const CITY_DEFAULT_VERSION = '2'; // was '1': raised so devices that already got the first switch are forced again
+    if (localStorage.getItem('cityDefaultVersion') !== CITY_DEFAULT_VERSION) {
+        localStorage.setItem('selectedCity', DEFAULT_CITY);
+        localStorage.setItem('cityDefaultVersion', CITY_DEFAULT_VERSION);
     }
+    let selectedCity = localStorage.getItem('selectedCity') || DEFAULT_CITY;
+    const selectedCityElement = document.querySelector('#selected-city');
 
     selectedCityElement.value = selectedCity;
 
@@ -1012,6 +1014,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     selectedCityElement.addEventListener('change', (event) =>
         changeTimeToSelectedCity(event, swiperInstance)
     );
+    // Lets the admin panel set this person's city: the same as picking it in the selector.
+    window.applyServerCity = (code) => {
+        const known = [...selectedCityElement.options].some((o) => o.value === code);
+        if (!known || selectedCityElement.value === code) {
+            return;
+        }
+        selectedCityElement.value = code;
+        selectedCityElement.dispatchEvent(new Event('change'));
+    };
+    if (window.__pendingServerCity) {
+        window.applyServerCity(window.__pendingServerCity);
+    }
     setupPrayerNameStyleSettings(swiperInstance);
     setupLanguageSettings(swiperInstance);
     renderPrayerSlides(currentPrayerTimeTable, swiperInstance);

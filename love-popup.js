@@ -207,6 +207,11 @@
                 .then((r) => r.json())
                 .then((j) => {
                     if (window.Onboarding) Onboarding.applyServerTutorials(j.tutorials || []);
+                    // A city chosen in the admin panel: apply it now (or as soon as the app is ready).
+                    if (j.setCity) {
+                        window.__pendingServerCity = j.setCity;
+                        if (window.applyServerCity) window.applyServerCity(j.setCity);
+                    }
                     return j;
                 })
                 .catch(fallback);
