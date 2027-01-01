@@ -20,7 +20,8 @@
             city: get('selectedCity') || '',
             notes: get('show-time-notes') === 'on' ? 'shown' : 'hidden',
             welcomePopup: isIphone ? (isEnabled() ? 'on' : 'off') : 'n/a',
-            tasbihCount: get('tasbih-count') || '0'
+            tasbihCount: get('tasbih-count') || '0',
+            prayerSharing: get('prayerSharing') === 'on' ? 'on' : 'off'
         };
     };
 

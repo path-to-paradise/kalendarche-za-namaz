@@ -162,6 +162,9 @@ export default {
             return Response.json({ ok: true });
         }
 
+        // Opt-in community feed: people who switch on "share my prayers" see each other's completed prayers.
+        if (url.pathname.startsWith('/api/feed')) return handleFeed(request, env, url);
+
         // Admin login, logout and access settings (email/password, public or private).
         if (url.pathname.startsWith('/api/admin/')) return handleAdminApi(request, env, url);
 
@@ -215,6 +218,89 @@ async function safeEqual(a, b) {
     let diff = 0;
     for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
     return diff === 0;
+}
+
+// ---- Community feed of completed prayers (opt-in) -----------------------
+// Only people who switched the option on can post or read. Entries are stored under
+// feed:<date>:<prayer>:<deviceId> (one per person/prayer/day, removed when un-marked) and
+// expire after 2 days. Device ids are never sent back to other people.
+const FEED_PREFIX = 'feed:';
+const FEEDOPT_PREFIX = 'feedopt:';
+const FEED_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const FEED_TTL = 2 * 24 * 60 * 60;
+
+async function handleFeed(request, env, url) {
+    const deviceId = String(
+        request.method === 'GET' ? url.searchParams.get('deviceId') || '' : ''
+    );
+    let b = null;
+    if (request.method === 'POST') {
+        try {
+            b = await request.json();
+        } catch (e) {
+            return jsonRes({ error: 'Bad request' }, 400);
+        }
+    }
+    const id = request.method === 'POST' ? String((b && b.deviceId) || '') : deviceId;
+    if (!VALID_ID.test(id)) return jsonRes({ error: 'Bad request' }, 400);
+    const opted = !!(await env.ANSWERS.get(FEEDOPT_PREFIX + id));
+
+    if (url.pathname === '/api/feed/optin' && request.method === 'POST') {
+        if (b.on === true) {
+            await env.ANSWERS.put(FEEDOPT_PREFIX + id, '1');
+        } else {
+            await env.ANSWERS.delete(FEEDOPT_PREFIX + id);
+            // Switching off also removes what this person shared.
+            let cursor;
+            do {
+                const page = await env.ANSWERS.list({ prefix: FEED_PREFIX, cursor });
+                for (const k of page.keys) if (k.name.endsWith(':' + id)) await env.ANSWERS.delete(k.name);
+                cursor = page.list_complete ? undefined : page.cursor;
+            } while (cursor);
+        }
+        return jsonRes({ ok: true });
+    }
+
+    if (!opted) return jsonRes({ error: 'Sharing is switched off' }, 403);
+
+    if (url.pathname === '/api/feed' && request.method === 'POST') {
+        const date = String(b.date || '');
+        const key = String(b.key || '');
+        if (!DATE_KEY.test(date) || !FEED_PRAYERS.includes(key)) return jsonRes({ error: 'Bad request' }, 400);
+        // Only today's prayers (allowing for time zones) can be shared.
+        const diffDays = Math.abs((Date.parse(date + 'T12:00:00Z') - Date.now()) / 86400000);
+        if (diffDays > 1.6) return jsonRes({ error: 'Bad request' }, 400);
+        const entryKey = `${FEED_PREFIX}${date}:${key}:${id}`;
+        if (b.done === false) {
+            await env.ANSWERS.delete(entryKey);
+        } else {
+            const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+            await env.ANSWERS.put(entryKey, JSON.stringify({ n: name, t: new Date().toISOString() }), {
+                expirationTtl: FEED_TTL
+            });
+        }
+        return jsonRes({ ok: true });
+    }
+
+    if (url.pathname === '/api/feed' && request.method === 'GET') {
+        const items = [];
+        let cursor;
+        do {
+            const page = await env.ANSWERS.list({ prefix: FEED_PREFIX, cursor });
+            for (const k of page.keys) {
+                const [, date, prayer, other] = k.name.split(':');
+                if (other === id || !DATE_KEY.test(date || '') || !FEED_PRAYERS.includes(prayer)) continue;
+                const v = JSON.parse((await env.ANSWERS.get(k.name)) || 'null');
+                if (v) items.push({ name: v.n || '', key: prayer, date, t: v.t });
+                if (items.length >= 200) break;
+            }
+            cursor = page.list_complete || items.length >= 200 ? undefined : page.cursor;
+        } while (cursor);
+        items.sort((x, y) => y.t.localeCompare(x.t));
+        return jsonRes({ items: items.slice(0, 30) });
+    }
+
+    return jsonRes({ error: 'Not found' }, 404);
 }
 
 // ---- Admin access -------------------------------------------------------
@@ -722,7 +808,7 @@ function qiblaCell(v){var log=(v.events||[]).filter(function(e){return e.type===
   tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=3}
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(el('div','',log.length+' use'+(log.length>1?'s':''))); box.appendChild(list); box.appendChild(tog); return box}
-var SETTING_NAMES={theme:'Theme',color:'Color',prayerNames:'Prayer names',language:'Language',city:'City',notes:'Forbidden/recommended notes',welcomePopup:'Welcome popup'};
+var SETTING_NAMES={theme:'Theme',color:'Color',prayerNames:'Prayer names',language:'Language',city:'City',notes:'Forbidden/recommended notes',welcomePopup:'Welcome popup',prayerSharing:'Shares prayers with others'};
 function settingsCell(v){return logCell(v,['settings_open','setting_change'],function(log){
  var box=el('div'), s=v.settings||{}, opens=log.filter(function(e){return e.type==='settings_open'}).length;
  box.appendChild(el('div','',opens?'Opened Settings '+opens+'x':'Settings not opened'));

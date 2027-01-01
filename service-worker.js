@@ -24,6 +24,7 @@ const APP_SHELL_PATHS = [
     '/tutorial.js',
     '/tasbih-tutorial.js',
     '/qibla-tutorial.js',
+    '/prayer-feed.js',
     '/islamic-tutorial.js',
     '/manifest.json'
 ];
