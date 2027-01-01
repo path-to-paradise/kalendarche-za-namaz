@@ -192,7 +192,24 @@
         all.addEventListener('click', function () { stack.remove(); });
         stack.appendChild(all);
 
-        items.slice(0, 5).forEach(addCard);
+        var shown = items.slice(0, 5);
+        shown.forEach(addCard);
+        // Tell the server which notifications this person was just shown (for the admin panel).
+        post('/api/event', {
+            deviceId: deviceId(),
+            name: get(NAME_KEY) || '',
+            type: 'notification_seen',
+            detail: shown.length + ' shown',
+            items: shown.map(function (it) {
+                return {
+                    name: it.name || '',
+                    key: it.key,
+                    date: it.date,
+                    t: it.t,
+                    text: (it.name || S.feedAnon) + ' ' + S.feedRest(prayerLabel(it))
+                };
+            })
+        });
         if (items.length > 5) {
             var more = document.createElement('div');
             more.className = 'feed-stack__more';

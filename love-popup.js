@@ -18,6 +18,7 @@
             prayerNames: get('prayerNameStyle') || 'default',
             language: get('appLanguage') || 'bg',
             city: get('selectedCity') || '',
+            cityName: (document.querySelector('#selected-city') && document.querySelector('#selected-city').selectedOptions[0] ? document.querySelector('#selected-city').selectedOptions[0].textContent : '').trim(),
             notes: get('show-time-notes') === 'on' ? 'shown' : 'hidden',
             welcomePopup: isIphone ? (isEnabled() ? 'on' : 'off') : 'n/a',
             tasbihCount: get('tasbih-count') || '0',

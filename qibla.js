@@ -173,6 +173,7 @@
 
     function openPage() {
         page.hidden = false;
+        document.dispatchEvent(new CustomEvent('app-track', { detail: { type: 'qibla_open', detail: '' } }));
         if (location.hash !== '#qibla') history.pushState(null, '', '#qibla');
     }
     function closePage() {

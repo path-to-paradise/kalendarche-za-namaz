@@ -2,7 +2,7 @@
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
 const VISIT_PREFIX = 'visit:';
 const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
-const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip', 'islamic_calendar_open', 'islamic_tutorial_done', 'islamic_tutorial_skip', 'tasbih_tutorial_done', 'tasbih_tutorial_skip', 'qibla_tutorial_done', 'qibla_tutorial_skip'];
+const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip', 'islamic_calendar_open', 'islamic_tutorial_done', 'islamic_tutorial_skip', 'tasbih_tutorial_done', 'tasbih_tutorial_skip', 'qibla_tutorial_done', 'qibla_tutorial_skip', 'qibla_open', 'notification_seen'];
 
 const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'duha', 'tahajjud'];
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -40,6 +40,36 @@ function applyName(rec, name, now, allowClear) {
     rec.nameHistory.push({ name: n, t: now });
     rec.nameHistory = rec.nameHistory.slice(-50);
     rec.name = n;
+}
+
+// Counters for how a person uses each part of the app, updated on every event so they stay
+// accurate even when the capped event log has rolled over. Older records are seeded from their log.
+function ensureUsage(rec) {
+    if (rec.usage) return rec.usage;
+    const u = { calendar: { n: 0 }, tasbih: { opens: 0, taps: 0, resets: 0 }, settings: { opens: 0, changes: 0 }, qibla: { opens: 0, uses: 0 } };
+    for (const e of rec.events || []) bumpUsage(u, e.type, e.detail, e.t);
+    rec.usage = u;
+    return u;
+}
+function bumpUsage(u, type, detail, t) {
+    const touch = (o) => { o.last = t; };
+    if (type === 'islamic_calendar_open') { u.calendar.n++; touch(u.calendar); }
+    else if (type === 'tasbih_open') { u.tasbih.opens++; touch(u.tasbih); }
+    else if (type === 'tasbih_count') { u.tasbih.taps += parseInt((/\+(\d+) taps/.exec(detail || '') || [])[1] || '0', 10); touch(u.tasbih); }
+    else if (type === 'tasbih_reset') { u.tasbih.resets++; touch(u.tasbih); }
+    else if (type === 'settings_open') { u.settings.opens++; touch(u.settings); }
+    else if (type === 'setting_change') { u.settings.changes++; touch(u.settings); }
+    else if (type === 'qibla_open') { u.qibla.opens++; touch(u.qibla); }
+    else if (type === 'qibla_use') { u.qibla.uses++; touch(u.qibla); }
+}
+// Remembers which city the person uses and every time they changed it.
+function applyCity(rec, settings, now) {
+    const city = String((settings && (settings.cityName || settings.city)) || '').trim().slice(0, 40);
+    if (!city || city === rec.city) return;
+    rec.cityHistory = Array.isArray(rec.cityHistory) ? rec.cityHistory : rec.city ? [{ city: rec.city, t: rec.firstSeen || now }] : [];
+    rec.cityHistory.push({ city, t: now });
+    rec.cityHistory = rec.cityHistory.slice(-30);
+    rec.city = city;
 }
 
 // Keeps only a small flat map of short strings (the person's current app settings).
@@ -136,6 +166,10 @@ export default {
                 pendingTutorials: []
             };
             applyName(rec, b.name, now);
+            rec.usage = old.usage;
+            rec.city = old.city;
+            rec.cityHistory = old.cityHistory;
+            applyCity(rec, b.settings, now);
             const deliver = (old.pendingTutorials || []).filter((t) => TUTORIALS.includes(t));
             await env.ANSWERS.put(key, JSON.stringify(rec));
             return Response.json({ ok: true, tutorials: deliver, popupOff: !!rec.popupOff });
@@ -166,7 +200,39 @@ export default {
             };
             applyName(rec, b.name, now, type === 'name_change');
             if (POPUP_EVENTS.includes(type)) rec.popupOff = type === 'hide_button' || type === 'settings_off';
-            if (b.settings) rec.settings = cleanSettings(b.settings);
+            if (b.settings) {
+                rec.settings = cleanSettings(b.settings);
+                applyCity(rec, rec.settings, now);
+            }
+            bumpUsage(ensureUsage(rec), type, String(b.detail || ''), now);
+            if (type === 'notification_seen') {
+                // Which sharing notifications this person was shown: when, from whom, and the text.
+                // The sender is found by matching the entry's send time in the feed.
+                const seen = [];
+                for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 5)) {
+                    const date = String((it && it.date) || '');
+                    const prayer = String((it && it.key) || '');
+                    if (!DATE_KEY.test(date) || !FEED_PRAYERS.includes(prayer)) continue;
+                    const sentAt = String(it.t || '').slice(0, 30);
+                    let fromId = '';
+                    const page = await env.ANSWERS.list({ prefix: `${FEED_PREFIX}${date}:${prayer}:` });
+                    for (const k of page.keys) {
+                        const v = JSON.parse((await env.ANSWERS.get(k.name)) || 'null');
+                        if (v && v.t === sentAt) { fromId = k.name.split(':')[3] || ''; break; }
+                    }
+                    seen.push({
+                        t: now,
+                        from: String(it.name || '').slice(0, 60),
+                        fromId,
+                        key: prayer,
+                        date,
+                        sentAt,
+                        text: String(it.text || '').slice(0, 200)
+                    });
+                }
+                if (!seen.length) return new Response('bad request', { status: 400 });
+                rec.notifications = [...(rec.notifications || []), ...seen].slice(-100);
+            }
             if (type === 'prayer_check') {
                 const m = /^(\d{4}-\d{2}-\d{2}) (fajr|dhuhr|asr|maghrib|isha|duha|tahajjud) (done|undone)$/.exec(String(b.detail || ''));
                 if (!m) return new Response('bad request', { status: 400 });
@@ -675,6 +741,9 @@ tr:hover td{background:var(--alt)}
 .namebar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
 .pinbtn{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.25em .9em;font-size:.78rem;font-weight:700}
 .namehist{margin-top:.35rem;font-size:.85rem}.nh-line{padding:.05rem 0}.nh-now{font-weight:700}
+.people td[data-l="Feature usage"]{grid-column:span 2}
+.notif-line{padding:.3rem 0;border-top:1px dashed var(--border)}.notif-line:first-child{border-top:0}.notif-text{font-weight:600}
+.use-line{padding:.1rem 0}.use-line.dim{color:var(--muted)}.use-ico{display:inline-block;width:1.4rem}
 .pinbtn.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .acc-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.4rem 0}
 .acc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;margin-top:.6rem}
@@ -728,7 +797,7 @@ tr:hover td{background:var(--alt)}
  <h2 class="sec" id="pinhead" hidden>&#128204; Pinned</h2>
  <div class="card pinbox" id="pinbox" hidden><table class="people"><tbody id="pinrows"></tbody></table></div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table class="people"><thead><tr><th>Name</th><th>Last opened</th><th>App version</th><th>Device</th><th>Prayers marked</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table class="people"><thead><tr><th>Name</th><th>Last opened</th><th>App version</th><th>Device</th><th>Prayers marked</th><th>Feature usage</th><th>Notifications seen</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -820,7 +889,7 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
-var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',admin_popup_on:'Turned on by the admin',admin_popup_off:'Turned off by the admin',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar',islamic_tutorial_done:'Finished the calendar tutorial',islamic_tutorial_skip:'Skipped the calendar tutorial',tasbih_tutorial_done:'Finished the tasbih tutorial',tasbih_tutorial_skip:'Skipped the tasbih tutorial',qibla_tutorial_done:'Finished the Qibla tutorial',qibla_tutorial_skip:'Skipped the Qibla tutorial'};
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',admin_popup_on:'Turned on by the admin',admin_popup_off:'Turned off by the admin',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',qibla_open:'Opened Qibla',notification_seen:'Saw prayer notifications',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar',islamic_tutorial_done:'Finished the calendar tutorial',islamic_tutorial_skip:'Skipped the calendar tutorial',tasbih_tutorial_done:'Finished the tasbih tutorial',tasbih_tutorial_skip:'Skipped the tasbih tutorial',qibla_tutorial_done:'Finished the Qibla tutorial',qibla_tutorial_skip:'Skipped the Qibla tutorial'};
 function popupCell(v){
  var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).filter(function(e){return ['hide_button','settings_off','settings_on','admin_popup_on','admin_popup_off'].indexOf(e.type)>-1}).reverse(), open=false;
  if(v.hasPopup===false){box.appendChild(el('span','muted','n/a (iPhone only)')); return box}
@@ -856,6 +925,45 @@ function tutorialCell(v,doneType,skipType){doneType=doneType||'tutorial_done'; s
  box.appendChild(el('span','badge '+(ok?'b-yes':'b-no'),ok?'Completed':'Skipped'));
  box.appendChild(el('div','muted',new Date(last.t).toLocaleString()+(last.detail?' \u00B7 '+last.detail:'')));
  return box}
+/* What the person uses: counters from the server (older records are rebuilt from their event log). */
+function usageOf(v){if(v.usage)return v.usage;
+ var u={calendar:{n:0},tasbih:{opens:0,taps:0,resets:0},settings:{opens:0,changes:0},qibla:{opens:0,uses:0}};
+ (v.events||[]).forEach(function(e){var t=e.type,d=e.detail||'',m;
+  if(t==='islamic_calendar_open'){u.calendar.n++;u.calendar.last=e.t}
+  else if(t==='tasbih_open'){u.tasbih.opens++;u.tasbih.last=e.t}
+  else if(t==='tasbih_count'){m=/\+(\d+) taps/.exec(d);u.tasbih.taps+=m?+m[1]:0;u.tasbih.last=e.t}
+  else if(t==='tasbih_reset'){u.tasbih.resets++;u.tasbih.last=e.t}
+  else if(t==='settings_open'){u.settings.opens++;u.settings.last=e.t}
+  else if(t==='setting_change'){u.settings.changes++;u.settings.last=e.t}
+  else if(t==='qibla_open'){u.qibla.opens++;u.qibla.last=e.t}
+  else if(t==='qibla_use'){u.qibla.uses++;u.qibla.last=e.t}});
+ return u}
+function usageLine(icon,label,text,last,dim){var d=el('div','use-line'+(dim?' dim':'')); d.appendChild(el('span','use-ico',icon)); d.appendChild(el('strong','',label+': ')); d.appendChild(document.createTextNode(text));
+ if(last)d.appendChild(el('span','muted',' \u00B7 last '+ago(new Date(last)))); return d}
+function usageCell(v){var u=usageOf(v),box=el('div','usage');
+ box.appendChild(usageLine('\uD83D\uDCC5','Calendar page',u.calendar.n?'opened '+u.calendar.n+'\u00D7':'not used',u.calendar.last,!u.calendar.n));
+ box.appendChild(usageLine('\uD83D\uDCFF','Tasbih',u.tasbih.opens?'opened '+u.tasbih.opens+'\u00D7 \u00B7 '+u.tasbih.taps+' taps \u00B7 '+u.tasbih.resets+' resets':'not used',u.tasbih.last,!u.tasbih.opens));
+ box.appendChild(usageLine('\u2699\uFE0F','Settings',u.settings.opens?'opened '+u.settings.opens+'\u00D7 \u00B7 '+u.settings.changes+' changes':'not used',u.settings.last,!u.settings.opens));
+ box.appendChild(usageLine('\uD83E\uDDED','Qibla',(u.qibla.opens||u.qibla.uses)?'opened '+u.qibla.opens+'\u00D7 \u00B7 location used '+u.qibla.uses+'\u00D7':'not used',u.qibla.last,!(u.qibla.opens||u.qibla.uses)));
+ var st=v.settings||{}, city=v.city||st.cityName||st.city||'-', hist=v.cityHistory||[];
+ var cl=usageLine('\uD83C\uDFD9\uFE0F','City',city,null,false); box.appendChild(cl);
+ if(hist.length>1){var h=hist.slice(-5).map(function(e){return e.city+' ('+new Date(e.t).toLocaleDateString()+')'}).join(' \u2192 ');
+  box.appendChild(el('div','muted','Changed '+(hist.length-1)+'\u00D7: '+(hist.length>5?'\u2026 \u2192 ':'')+h))}
+ return box}
+/* Sharing notifications this person was shown: when, from whom, and what it said. */
+function notifCell(v){var log=(v.notifications||[]).slice().reverse(), open=false, box=el('div','opens');
+ if(!log.length){box.appendChild(el('span','muted','None seen')); return box}
+ box.appendChild(el('div','',log.length+' seen'));
+ var list=el('div'), tog=el('button','otoggle');
+ function byId(id){for(var i=0;i<VISITS.length;i++){if(VISITS[i].deviceId===id)return VISITS[i]}return null}
+ function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
+  (open?log:log.slice(0,3)).forEach(function(n){var d=el('div','notif-line'), sender=byId(n.fromId);
+   d.appendChild(el('div','',new Date(n.t).toLocaleString())); 
+   d.appendChild(el('div','muted','From: '+(n.from||'Anonymous user')+(sender&&sender.name&&sender.name!==n.from?' (now '+sender.name+')':'')+' \u00B7 sent '+new Date(n.sentAt).toLocaleTimeString()));
+   d.appendChild(el('div','notif-text','\u201C'+n.text+'\u201D')); list.appendChild(d)});
+  tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=3}
+ tog.onclick=function(){open=!open;draw()};
+ draw(); box.appendChild(list); box.appendChild(tog); return box}
 var TUTS=[['welcome','Welcome'],['check','Checkmarks'],['tasbih','Tasbih'],['islamic','Calendar'],['qibla','Qibla']];
 function tutorialAdminCell(v){var box=el('div','tut-admin');
  if(!AUTH.canConfigure){box.appendChild(el('span','muted','Log in to queue tutorials.')); return box}
@@ -921,6 +1029,8 @@ function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId
   cell('App version',el('span','badge b-pwa',v.version?'v'+v.version:'-'));
   var dv=el('span','',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
   cell('Prayers marked',prayedCell(v));
+  cell('Feature usage',usageCell(v));
+  cell('Notifications seen',notifCell(v));
   cell('Opens',el('span','badge b-pwa',String(v.count)));
   var tl=tally[v.deviceId]||{yes:0,no:0};
   cell('Yes',el('span','badge b-yes',String(tl.yes)));
