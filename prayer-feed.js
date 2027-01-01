@@ -111,12 +111,13 @@
             card.style.animationDelay = index * 110 + 'ms';
             card.style.setProperty('--life', LIFE_MS + index * 700 + 'ms');
 
-            // Avatar: first letter of the name, or a person icon when there is no name.
+            // Avatar: the first letter of the name ("А" for "Анонимен потребител" when there is no name).
             var avatar = document.createElement('div');
             avatar.className = 'feed-card__avatar';
             var hasName = !!it.name;
+            var shownName = it.name || S.feedAnon;
             avatar.style.background = hasName ? colorFor(it.name) : '#94a3b8';
-            avatar.textContent = hasName ? Array.from(it.name)[0].toUpperCase() : '\uD83D\uDC64';
+            avatar.textContent = Array.from(shownName)[0].toUpperCase(); // only a letter, never an icon
 
             var body = document.createElement('div');
             body.className = 'feed-card__body';
