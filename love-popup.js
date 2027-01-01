@@ -59,29 +59,6 @@
         } catch (e) {}
     };
 
-    let refreshToggle = () => {}; // keeps the Settings switch in sync when the popup is hidden from its own button
-
-    // Settings toggle (only shown on iPhone, where the popup exists)
-    const setupToggle = () => {
-        const wrap = document.querySelector('#intro-setting');
-        if (!wrap) return;
-        wrap.hidden = false;
-        const buttons = wrap.querySelectorAll('[data-intro]');
-        const refresh = () =>
-            buttons.forEach((b) =>
-                b.classList.toggle('is-active', (b.dataset.intro === 'on') === isEnabled())
-            );
-        buttons.forEach((b) =>
-            b.addEventListener('click', () => {
-                localStorage.setItem(ENABLED_KEY, b.dataset.intro === 'on' ? 'on' : 'off');
-                sendEvent(b.dataset.intro === 'on' ? 'settings_on' : 'settings_off');
-                refresh();
-            })
-        );
-        refresh();
-        refreshToggle = refresh;
-    };
-
     const NAME_KEY = 'love-popup-name';
     const DEVICE_KEY = 'love-popup-device';
 
@@ -151,10 +128,9 @@
             box.appendChild(row);
             const later = el('button', 'lp-link', 'Не ми показвай това съобщение повече');
             later.addEventListener('click', () => {
-                // Same switch as Settings -> Welcome message: stays off until turned back on there.
+                // Switches the popup off for this person; only the admin panel can turn it back on.
                 localStorage.setItem(ENABLED_KEY, 'off');
                 sendEvent('hide_button');
-                refreshToggle();
                 overlay.remove();
             });
             box.appendChild(later);
@@ -203,9 +179,15 @@
     };
 
     // Counts every app open for this device (server keeps the total per person).
+    // Reports the app open. The answer also says whether the admin has the welcome popup switched
+    // on for this person, and which tutorials the admin queued for them.
     const trackVisit = () => {
+        const fallback = () => {
+            if (window.Onboarding) Onboarding.applyServerTutorials([]);
+            return null;
+        };
         try {
-            fetch('/api/visit', {
+            return fetch('/api/visit', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -215,18 +197,19 @@
                     standalone: !!navigator.standalone,
                     hasPopup: isIphone,
                     version: window.APP_VERSION || '',
-                    popupOff: isIphone ? !isEnabled() : false,
                     prayed: prayedSnapshot(),
                     settings: settingsSnapshot()
                 }),
                 keepalive: true
             })
-                // The answer lists tutorials the admin queued for this person.
                 .then((r) => r.json())
-                .then((j) => window.Onboarding && Onboarding.applyServerTutorials(j.tutorials || []))
-                .catch(() => window.Onboarding && Onboarding.applyServerTutorials([]));
+                .then((j) => {
+                    if (window.Onboarding) Onboarding.applyServerTutorials(j.tutorials || []);
+                    return j;
+                })
+                .catch(fallback);
         } catch (e) {
-            if (window.Onboarding) Onboarding.applyServerTutorials([]);
+            return Promise.resolve(fallback());
         }
     };
 
@@ -236,10 +219,16 @@
     });
 
     const start = () => {
-        trackVisit();
+        const visit = trackVisit();
         if (!isIphone) return;
-        setupToggle();
-        if (isEnabled()) show();
+        // The admin panel decides whether this person sees the popup. If the server cannot be
+        // reached within a moment, the last known answer (saved on the device) is used.
+        const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 2500));
+        Promise.race([visit, timeout]).then((j) => {
+            const off = j && typeof j.popupOff === 'boolean' ? j.popupOff : !isEnabled();
+            localStorage.setItem(ENABLED_KEY, off ? 'off' : 'on');
+            if (!off) show();
+        });
     };
 
     if (document.readyState === 'loading') {

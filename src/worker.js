@@ -125,7 +125,8 @@ export default {
                 // Every single open is logged (time + IP at that moment).
                 opens: [...prevOpens, { t: now, ip }].slice(-5000),
                 // Logged on every open, even when the welcome popup is switched off.
-                popupOff: typeof b.popupOff === 'boolean' ? b.popupOff : !!old.popupOff,
+                // Switched on/off from the admin panel (or by the person's own "hide" button).
+                popupOff: !!old.popupOff,
                 hasPopup: typeof b.hasPopup === 'boolean' ? b.hasPopup : old.hasPopup,
                 version: String(b.version || '').slice(0, 20) || old.version || '',
                 events: old.events || [],
@@ -137,7 +138,7 @@ export default {
             applyName(rec, b.name, now);
             const deliver = (old.pendingTutorials || []).filter((t) => TUTORIALS.includes(t));
             await env.ANSWERS.put(key, JSON.stringify(rec));
-            return Response.json({ ok: true, tutorials: deliver });
+            return Response.json({ ok: true, tutorials: deliver, popupOff: !!rec.popupOff });
         }
 
         // Popup switch events: tapping "hide" in the popup, or On/Off in Settings.
@@ -501,6 +502,23 @@ async function handleAdminApi(request, env, url) {
         return jsonRes({ ok: true, pending: rec.pendingTutorials });
     }
 
+    // Switch the welcome ("love") popup on or off for one person.
+    if (url.pathname === '/api/admin/popup') {
+        const creds = hasCredentials(env, cfg);
+        if (creds && !(await isAuthed(request, env, cfg))) return jsonRes({ error: 'Log in first' }, 401);
+        const id = String(b.deviceId || '');
+        if (!VALID_ID.test(id) || typeof b.enabled !== 'boolean') return jsonRes({ error: 'Bad request' }, 400);
+        const rec = JSON.parse((await env.ANSWERS.get(VISIT_PREFIX + id)) || 'null');
+        if (!rec) return jsonRes({ error: 'Unknown person' }, 404);
+        rec.popupOff = !b.enabled;
+        rec.events = [
+            ...(rec.events || []),
+            { t: new Date().toISOString(), type: b.enabled ? 'admin_popup_on' : 'admin_popup_off', detail: '', ip: '' }
+        ].slice(-400);
+        await env.ANSWERS.put(VISIT_PREFIX + id, JSON.stringify(rec));
+        return jsonRes({ ok: true, popupOff: rec.popupOff });
+    }
+
     if (url.pathname === '/api/admin/settings') {
         const creds = hasCredentials(env, cfg);
         const authed = await isAuthed(request, env, cfg);
@@ -802,11 +820,16 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
-var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar',islamic_tutorial_done:'Finished the calendar tutorial',islamic_tutorial_skip:'Skipped the calendar tutorial',tasbih_tutorial_done:'Finished the tasbih tutorial',tasbih_tutorial_skip:'Skipped the tasbih tutorial',qibla_tutorial_done:'Finished the Qibla tutorial',qibla_tutorial_skip:'Skipped the Qibla tutorial'};
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',admin_popup_on:'Turned on by the admin',admin_popup_off:'Turned off by the admin',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar',islamic_tutorial_done:'Finished the calendar tutorial',islamic_tutorial_skip:'Skipped the calendar tutorial',tasbih_tutorial_done:'Finished the tasbih tutorial',tasbih_tutorial_skip:'Skipped the tasbih tutorial',qibla_tutorial_done:'Finished the Qibla tutorial',qibla_tutorial_skip:'Skipped the Qibla tutorial'};
 function popupCell(v){
- var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).filter(function(e){return e.type==='hide_button'||e.type==='settings_off'||e.type==='settings_on'}).reverse(), open=false;
+ var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).filter(function(e){return ['hide_button','settings_off','settings_on','admin_popup_on','admin_popup_off'].indexOf(e.type)>-1}).reverse(), open=false;
  if(v.hasPopup===false){box.appendChild(el('span','muted','n/a (iPhone only)')); return box}
  box.appendChild(el('span','badge '+(off?'b-no':'b-pwa'),off?'Off':'On'));
+ if(AUTH.canConfigure){var sw=el('button','tbtn'+(off?'':' on'),off?'Turn on':'Turn off'); sw.type='button'; sw.style.marginLeft='.5rem';
+  sw.title='Shown the next time they open the app on their iPhone';
+  sw.onclick=function(){sw.disabled=true; apost('/api/admin/popup',{deviceId:v.deviceId,enabled:off}).then(function(j){
+   if(j.ok){v.popupOff=j.popupOff; v.events=(v.events||[]).concat([{t:new Date().toISOString(),type:off?'admin_popup_on':'admin_popup_off'}]); renderPeople()} else {sw.disabled=false; alert(j.error||'Could not save')}})};
+  box.appendChild(sw)} else box.appendChild(el('div','muted','Log in to switch it.'));
  var list=el('div'), tog=el('button','otoggle');
  function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
   (open?log:log.slice(0,1)).forEach(function(e){var line=el('div','oline',new Date(e.t).toLocaleString()+' \u2013 '+(EVENT_LABELS[e.type]||e.type)); list.appendChild(line)});

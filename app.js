@@ -82,7 +82,6 @@ const STRINGS = {
         namePlaceholder: 'Въведи името си',
         nameSave: 'Запази',
         nameSaved: 'Запазено ✓',
-        introLabel: 'Начално съобщение',
         introOn: 'Включено',
         introOff: 'Изключено',
         cookieText:
@@ -210,7 +209,6 @@ const STRINGS = {
         namePlaceholder: 'Enter your name',
         nameSave: 'Save',
         nameSaved: 'Saved ✓',
-        introLabel: 'Welcome message',
         introOn: 'On',
         introOff: 'Off',
         cookieText:

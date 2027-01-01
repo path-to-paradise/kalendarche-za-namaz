@@ -1039,9 +1039,9 @@ main#content {
     justify-content: center;
     padding: calc(1rem + var(--safe-top)) calc(1rem + var(--safe-right)) calc(1rem + var(--safe-bottom))
         calc(1rem + var(--safe-left));
-    background: rgba(12, 16, 14, 0.6);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
+    /* No backdrop-filter blur here: on iPhones it can leave a blurred ghost behind the app
+       (e.g. under the title) after the popup is closed. A plain dim layer is used instead. */
+    background: rgba(12, 16, 14, 0.72);
 }
 
 .lp-box {
@@ -1290,7 +1290,7 @@ main#content {
         linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
     transition: opacity 0.6s ease, transform 0.6s ease;
 }
-.splash--out { opacity: 0; transform: scale(1.08); pointer-events: none; }
+.splash--out { opacity: 0; pointer-events: none; }
 .splash__orbit { position: relative; width: 9rem; height: 9rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: center; }
 .splash__ring {
     position: absolute;
