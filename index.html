@@ -654,8 +654,13 @@
                     </form>
                     <p id="name-saved" class="name-saved" hidden></p>
 
-                    <button id="islamic-tutorial-replay" class="tasbih-reset tutorial-replay" type="button" data-i18n="tutIslamicReplay">Покажи урока за календара</button>
-                    <button id="tutorial-replay" class="tasbih-reset tutorial-replay" type="button" data-i18n="tutReplay">Покажи урока за отметки</button>
+                    <p class="settings-section-label" data-i18n="tutSectionLabel">Уроци</p>
+                    <div class="tutorial-replays">
+                        <button id="tutorial-replay" class="tasbih-reset tutorial-replay" type="button" data-i18n="tutReplay">Отметки за молитвите</button>
+                        <button id="tasbih-tutorial-replay" class="tasbih-reset tutorial-replay" type="button" data-i18n="tutTasbihReplay">Тесбих</button>
+                        <button id="islamic-tutorial-replay" class="tasbih-reset tutorial-replay" type="button" data-i18n="tutIslamicReplay">Ислямски календар</button>
+                        <button id="qibla-tutorial-replay" class="tasbih-reset tutorial-replay" type="button" data-i18n="tutQiblaReplay">Кибла</button>
+                    </div>
 
                     <p class="settings-section-label" data-i18n="languageLabel">Език</p>
                     <div class="theme-toggle" role="group" aria-label="Език">
@@ -716,11 +721,14 @@
         </div>
         <script src="./version.js"></script>
         <script src="./app.js"></script>
+        <script src="./onboarding.js"></script>
         <script src="./tasbih.js"></script>
         <script src="./qibla.js"></script>
         <script src="./islamic.js"></script>
         <script src="./tutorial.js"></script>
+        <script src="./tasbih-tutorial.js"></script>
         <script src="./islamic-tutorial.js"></script>
+        <script src="./qibla-tutorial.js"></script>
         <script src="./love-popup.js"></script>
     </body>
 </html>

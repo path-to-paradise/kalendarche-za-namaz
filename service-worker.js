@@ -16,10 +16,13 @@ const APP_SHELL_PATHS = [
     '/version.js',
     '/app.js',
     '/love-popup.js',
+    '/onboarding.js',
     '/tasbih.js',
     '/qibla.js',
     '/islamic.js',
     '/tutorial.js',
+    '/tasbih-tutorial.js',
+    '/qibla-tutorial.js',
     '/islamic-tutorial.js',
     '/manifest.json'
 ];

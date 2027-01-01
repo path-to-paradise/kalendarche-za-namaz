@@ -154,26 +154,12 @@
         });
     }
 
-    // Only on a LATER open than the checkmark tutorial: if that tutorial was not
-    // already finished when this page loaded, wait until the next open.
-    if (!window.checkTutorialSeenAtLoad) return;
-    if (get(SEEN_KEY) === VERSION) return;
-
-    var tries = 0;
-    var timer = setInterval(function () {
-        tries += 1;
-        var busy =
-            document.getElementById('splash') ||
-            document.querySelector('.lp-overlay') ||
-            get('whatsnew-v3-seen') !== '1' ||
-            document.querySelector('.modal:not([hidden])') ||
-            document.querySelector('.tasbih-page:not([hidden])') ||
-            !document.querySelector('.swiper-slide .prayer-check');
-        if (!busy && tries > 2) {
-            clearInterval(timer);
-            open();
-        } else if (tries > 360) {
-            clearInterval(timer);
-        }
-    }, 500);
+    // Shown by the onboarding scheduler (onboarding.js): one screen per app open.
+    if (window.Onboarding) {
+        Onboarding.register({
+            order: 4,
+            isDone: function () { return get(SEEN_KEY) === VERSION; },
+            start: open
+        });
+    }
 })();

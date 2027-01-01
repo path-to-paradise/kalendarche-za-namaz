@@ -101,6 +101,8 @@ const STRINGS = {
         cookieDecline: 'Отказвам',
         cookieAccept: 'Приемам',
         dayToday: 'Днес',
+        prayedPraise: 'Машаллах! 🤲',
+        prayedAllFive: 'Всичките пет намаза днес! 🎉',
         islamicAriaLabel: 'Ислямски календар',
         islamicTitle: 'Ислямски дни',
         versionLabel: 'Версия',
@@ -112,8 +114,11 @@ const STRINGS = {
         tutGoodTitle: 'Браво!',
         tutText2: 'Така отбелязваш, че си изпълнил намаза. Докосни отново кръгчето, за да го премахнеш. Отметките се пазят за всеки ден.',
         tutDone: 'Готово',
-        tutReplay: 'Покажи урока за отметки',
-        tutIslamicReplay: 'Покажи урока за ислямския календар',
+        tutSectionLabel: 'Уроци',
+        tutReplay: 'Отметки за молитвите',
+        tutTasbihReplay: 'Тесбих',
+        tutIslamicReplay: 'Ислямски календар',
+        tutQiblaReplay: 'Кибла',
         prayedAriaLabel: (name) => `Отбележи ${name} като изпълнен`,
         jumahMubarak: '🕌 Джума мубарек',
         ramadanRibbon: '🌙 Рамазан мубарек',
@@ -240,6 +245,8 @@ const STRINGS = {
         cookieDecline: 'Decline',
         cookieAccept: 'Accept',
         dayToday: 'Today',
+        prayedPraise: 'MashaAllah! 🤲',
+        prayedAllFive: 'All five prayers today! 🎉',
         islamicAriaLabel: 'Islamic calendar',
         islamicTitle: 'Islamic days',
         versionLabel: 'Version',
@@ -251,8 +258,11 @@ const STRINGS = {
         tutGoodTitle: 'Well done!',
         tutText2: 'That is how you mark a prayer as prayed. Tap the circle again to undo it. Your marks are saved for each day.',
         tutDone: 'Done',
-        tutReplay: 'Show the checkmark tutorial',
-        tutIslamicReplay: 'Show the Islamic calendar tutorial',
+        tutSectionLabel: 'Tutorials',
+        tutReplay: 'Prayer checkmarks',
+        tutTasbihReplay: 'Tasbih',
+        tutIslamicReplay: 'Islamic calendar',
+        tutQiblaReplay: 'Qibla',
         prayedAriaLabel: (name) => `Mark ${name} as prayed`,
         jumahMubarak: '🕌 Jumu’ah Mubarak',
         ramadanRibbon: '🌙 Ramadan Mubarak',
@@ -1368,6 +1378,59 @@ function getPrayedCheckHtml(fullDate, prayerKey, label) {
     return `<button type="button" class="prayer-check${done ? ' is-done' : ''}" data-prayed-date="${dateKey}" data-prayed-key="${prayerKey}" aria-pressed="${done}" aria-label="${strings.prayedAriaLabel(label)}">${PRAYED_CHECK_SVG}</button>`;
 }
 
+// Small celebration when a prayer is marked as done: a confetti burst from the
+// button and a "MashaAllah" bubble. Marking all five obligatory prayers of a day
+// gets a bigger burst. Skipped for people who prefer reduced motion.
+const OBLIGATORY_PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const CONFETTI_COLORS = ['#2e8b57', '#d9a520', '#e11d74', '#6d5bd0', '#0d9488', '#f6d365'];
+
+function celebratePrayer(button, allFive) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+    const rect = button.getBoundingClientRect();
+    const layer = document.createElement('div');
+    layer.className = 'confetti-layer';
+    layer.style.left = `${rect.left + rect.width / 2}px`;
+    layer.style.top = `${rect.top + rect.height / 2}px`;
+
+    const count = allFive ? 70 : 26;
+    const spread = allFive ? 190 : 110;
+    for (let i = 0; i < count; i += 1) {
+        const piece = document.createElement('span');
+        piece.className = 'confetti-piece';
+        const angle = Math.random() * Math.PI * 2;
+        const distance = spread * (0.4 + Math.random() * 0.6);
+        piece.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
+        piece.style.setProperty('--dy', `${Math.sin(angle) * distance - 40}px`);
+        piece.style.setProperty('--fall', `${80 + Math.random() * 90}px`);
+        piece.style.setProperty('--rot', `${Math.random() * 720 - 360}deg`);
+        piece.style.background =
+            CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+        piece.style.width = `${6 + Math.random() * 6}px`;
+        piece.style.height = `${8 + Math.random() * 8}px`;
+        piece.style.animationDelay = `${Math.random() * 80}ms`;
+        if (Math.random() < 0.3) {
+            piece.style.borderRadius = '50%';
+        }
+        layer.appendChild(piece);
+    }
+
+    const strings = getStrings();
+    const bubble = document.createElement('div');
+    bubble.className = 'praise-pop';
+    bubble.textContent = allFive ? strings.prayedAllFive : strings.prayedPraise;
+    layer.appendChild(bubble);
+
+    document.body.appendChild(layer);
+    // Keep the bubble fully on screen when the button is near an edge.
+    const half = bubble.offsetWidth / 2 + 8;
+    const centerX = rect.left + rect.width / 2;
+    const clampedX = Math.min(Math.max(centerX, half), window.innerWidth - half);
+    bubble.style.left = `${clampedX - centerX}px`;
+    setTimeout(() => layer.remove(), 1800);
+}
+
 function setupPrayedChecks() {
     // Slides are regenerated for ~365 days, so one delegated listener is used.
     document.addEventListener('click', (event) => {
@@ -1403,6 +1466,10 @@ function setupPrayedChecks() {
         trackEvent('prayer_check', `${prayedDate} ${prayedKey} ${done ? 'done' : 'undone'}`);
         button.classList.toggle('is-done', done);
         button.setAttribute('aria-pressed', String(done));
+        if (done) {
+            const allFive = OBLIGATORY_PRAYER_KEYS.every((key) => list.has(key));
+            celebratePrayer(button, allFive);
+        }
         button.closest('.prayer')?.classList.toggle('prayer--done', done);
         if (done && navigator.vibrate) {
             navigator.vibrate(20);

@@ -91,19 +91,14 @@
     skipBtn.addEventListener('click', finish);
     news.querySelector('.modal__close').addEventListener('click', finish);
 
-    var seen = false;
-    try { seen = localStorage.getItem(SEEN_KEY) === '1'; } catch (e) {}
-    if (!seen) {
-        var tries = 0;
-        var timer = setInterval(function () {
-            tries += 1;
-            if (!document.querySelector('.lp-overlay') && tries > 2) {
-                clearInterval(timer);
-                show(0);
-                news.hidden = false;
-            } else if (tries > 120) {
-                clearInterval(timer);
-            }
-        }, 500);
+    // Shown by the onboarding scheduler (onboarding.js): one screen per app open.
+    if (window.Onboarding) {
+        Onboarding.register({
+            order: 1,
+            isDone: function () {
+                try { return localStorage.getItem(SEEN_KEY) === '1'; } catch (e) { return true; }
+            },
+            start: function () { show(0); news.hidden = false; }
+        });
     }
 })();

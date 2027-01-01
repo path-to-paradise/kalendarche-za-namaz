@@ -5,8 +5,6 @@
     // Bump this number to show the tutorial again to EVERYONE, as if nobody had
     // finished it (devices store the version they completed).
     var TUTORIAL_VERSION = '2';
-    // Lets the calendar tutorial wait for a later open if this one is still pending.
-    window.checkTutorialSeenAtLoad = (function () { try { return localStorage.getItem(SEEN_KEY) === TUTORIAL_VERSION; } catch (e) { return false; } })();
     var modal = document.getElementById('tutorial-modal');
     var check = document.getElementById('tutorial-check');
     var skip = document.getElementById('tutorial-skip');
@@ -54,22 +52,12 @@
         });
     }
 
-    // First launch: wait for the splash, the welcome card and the iPhone popup to finish.
-    if (get(SEEN_KEY) === TUTORIAL_VERSION) return;
-    var tries = 0;
-    var timer = setInterval(function () {
-        tries += 1;
-        var busy =
-            document.getElementById('splash') ||
-            document.querySelector('.lp-overlay') ||
-            get('whatsnew-v3-seen') !== '1' ||
-            !document.getElementById('whatsnew-modal').hidden ||
-            !document.querySelector('.swiper-slide .prayer-check');
-        if (!busy && tries > 2) {
-            clearInterval(timer);
-            open();
-        } else if (tries > 360) {
-            clearInterval(timer);
-        }
-    }, 500);
+    // Shown by the onboarding scheduler (onboarding.js): one screen per app open.
+    if (window.Onboarding) {
+        Onboarding.register({
+            order: 2,
+            isDone: function () { return get(SEEN_KEY) === TUTORIAL_VERSION; },
+            start: open
+        });
+    }
 })();

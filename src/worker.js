@@ -2,7 +2,7 @@
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
 const VISIT_PREFIX = 'visit:';
 const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
-const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip', 'islamic_calendar_open', 'islamic_tutorial_done', 'islamic_tutorial_skip'];
+const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip', 'islamic_calendar_open', 'islamic_tutorial_done', 'islamic_tutorial_skip', 'tasbih_tutorial_done', 'tasbih_tutorial_skip', 'qibla_tutorial_done', 'qibla_tutorial_skip'];
 
 const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'duha', 'tahajjud'];
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -264,14 +264,14 @@ const ADMIN_HTML = String.raw`<!DOCTYPE html>
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 'Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 header{background:var(--primary);color:#fff;padding:1.1rem 1rem}
-.bar{max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+.bar{max-width:1400px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
 h1{margin:0;font-size:1.3rem}
 .sub{opacity:.85;font-size:.85rem}
 .actions{display:flex;gap:.5rem}
 button{font:inherit;cursor:pointer}
 .btn{border:0;border-radius:999px;padding:.5em 1.1em;font-weight:700;font-size:.85rem;background:rgba(255,255,255,.2);color:#fff}
 .btn:hover{background:rgba(255,255,255,.32)}
-main{max-width:1100px;margin:0 auto;padding:1rem}
+main{max-width:1400px;margin:0 auto;padding:1rem}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin-bottom:1rem}
 .stat{background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:.9rem 1rem;box-shadow:var(--shadow)}
 .stat .n{font-size:1.8rem;font-weight:800;line-height:1.1}
@@ -311,6 +311,20 @@ tr:hover td{background:var(--alt)}
 .pdots{color:var(--muted);padding:0 .15rem}
 .psize{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.4em .8em;font:inherit;font-size:.85rem}
 .count{margin:.6rem .2rem;color:var(--muted);font-size:.85rem}
+/* People: every field is shown as a labelled card (same as on mobile), laid out in a grid on wide screens. */
+.people thead{display:none}
+.people,.people tbody{display:block;width:100%}
+.people tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.7rem 1.4rem;padding:1rem 1.1rem;border-top:1px solid var(--border)}
+.people tr:first-child{border-top:0}
+.people td{display:block;width:auto;border:0;padding:0;min-width:0}
+.people tr:hover td{background:none}
+.people tr:hover{background:var(--alt)}
+.people td[data-l]::before{content:attr(data-l);display:block;color:var(--muted);font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.2rem}
+.people td:first-child{grid-column:1/-1;padding-bottom:.3rem;border-bottom:1px dashed var(--border)}
+.people td:first-child::before{content:none}
+.people td:first-child .name{font-size:1.15rem}
+.people .opens-scroll{max-height:14rem}
+.people .opens{white-space:normal;overflow-wrap:anywhere}
 @media (max-width:700px){
  thead{display:none}
  table,tbody,tr,td{display:block;width:100%}
@@ -335,7 +349,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>App version</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th><th>Checkmark tutorial</th><th>Calendar tutorial</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table class="people"><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>App version</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -431,7 +445,7 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
-var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar',islamic_tutorial_done:'Finished the calendar tutorial',islamic_tutorial_skip:'Skipped the calendar tutorial'};
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar',islamic_tutorial_done:'Finished the calendar tutorial',islamic_tutorial_skip:'Skipped the calendar tutorial',tasbih_tutorial_done:'Finished the tasbih tutorial',tasbih_tutorial_skip:'Skipped the tasbih tutorial',qibla_tutorial_done:'Finished the Qibla tutorial',qibla_tutorial_skip:'Skipped the Qibla tutorial'};
 function popupCell(v){
  var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).filter(function(e){return e.type==='hide_button'||e.type==='settings_off'||e.type==='settings_on'}).reverse(), open=false;
  if(v.hasPopup===false){box.appendChild(el('span','muted','n/a (iPhone only)')); return box}
@@ -525,6 +539,8 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('Prayers marked',prayedCell(v));
   cell('Checkmark tutorial',tutorialCell(v));
   cell('Calendar tutorial',tutorialCell(v,'islamic_tutorial_done','islamic_tutorial_skip'));
+  cell('Tasbih tutorial',tutorialCell(v,'tasbih_tutorial_done','tasbih_tutorial_skip'));
+  cell('Qibla tutorial',tutorialCell(v,'qibla_tutorial_done','qibla_tutorial_skip'));
   body.appendChild(tr)});
  $('pempty').hidden=all.length>0}
 
