@@ -1896,9 +1896,10 @@ main#content {
     position: absolute;
     left: 0;
     bottom: 0;
-    height: 3px;
+    height: 4px;
     width: 100%;
-    background: var(--color-primary);
+    /* Amber so it stays visible on every theme colour (green would vanish on green themes). */
+    background: linear-gradient(90deg, #f59e0b, #f97316);
     transform-origin: left;
     animation: feed-life var(--life, 12s) linear forwards;
 }
