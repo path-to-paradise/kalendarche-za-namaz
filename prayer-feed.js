@@ -76,7 +76,6 @@
     }
 
     // Each completed prayer gets its own card; the cards stack under the header.
-    var PRAYER_ICONS = { fajr: '\uD83C\uDF05', dhuhr: '\u2600\uFE0F', asr: '\uD83C\uDF24\uFE0F', maghrib: '\uD83C\uDF07', isha: '\uD83C\uDF19' };
     var AVATAR_COLORS = ['#2e8b57', '#6d5bd0', '#e11d74', '#0d9488', '#d9a520', '#2563eb'];
     var LIFE_MS = 12000;
 
@@ -112,17 +111,12 @@
             card.style.animationDelay = index * 110 + 'ms';
             card.style.setProperty('--life', LIFE_MS + index * 700 + 'ms');
 
-            // Avatar: first letter of the name (or a person icon) with the prayer's icon as a badge.
+            // Avatar: first letter of the name, or a person icon when there is no name.
             var avatar = document.createElement('div');
             avatar.className = 'feed-card__avatar';
             var hasName = !!it.name;
             avatar.style.background = hasName ? colorFor(it.name) : '#94a3b8';
             avatar.textContent = hasName ? Array.from(it.name)[0].toUpperCase() : '\uD83D\uDC64';
-            var badge = document.createElement('span');
-            badge.className = 'feed-card__badge';
-            var isFriday = new Date(it.date + 'T12:00:00').getDay() === 5;
-            badge.textContent = it.key === 'dhuhr' && isFriday ? '\uD83D\uDD4C' : PRAYER_ICONS[it.key] || '\uD83E\uDD32';
-            avatar.appendChild(badge);
 
             var body = document.createElement('div');
             body.className = 'feed-card__body';
