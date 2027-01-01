@@ -111,6 +111,8 @@ const STRINGS = {
         tutReplay: 'Покажи урока за отметки',
         prayedAriaLabel: (name) => `Отбележи ${name} като изпълнен`,
         jumahMubarak: '🕌 Джума мубарек',
+        ramadanRibbon: '🌙 Рамазан мубарек',
+        eidRibbon: '🎉 Байрям мубарек',
         dayYesterday: 'Вчера',
         dayTomorrow: 'Утре',
         nowBadge: 'сега',
@@ -243,6 +245,8 @@ const STRINGS = {
         tutReplay: 'Show the checkmark tutorial',
         prayedAriaLabel: (name) => `Mark ${name} as prayed`,
         jumahMubarak: '🕌 Jumu’ah Mubarak',
+        ramadanRibbon: '🌙 Ramadan Mubarak',
+        eidRibbon: '🎉 Eid Mubarak',
         dayYesterday: 'Yesterday',
         dayTomorrow: 'Tomorrow',
         nowBadge: 'now',
@@ -1316,7 +1320,7 @@ function getIntervalAttrs(startDate, endDate) {
     return ` data-start="${startDate.toISOString()}" data-end="${endDate.toISOString()}"`;
 }
 
-// "I prayed it" checkmarks for the five obligatory prayers. Stored only on this
+// "I prayed it" checkmarks for the five obligatory prayers plus Duha and Tahajjud. Stored only on this
 // device as { 'YYYY-MM-DD': ['fajr', 'asr', ...] } and pruned after a year.
 const PRAYED_STORAGE_KEY = 'prayedLog';
 const PRAYED_CHECK_SVG =
@@ -1465,6 +1469,21 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
 
     const ramadanBanner = getRamadanBannerHtml(fullDate);
 
+    // Special days get their own card colours: Eid (rose) > Jumu'ah (gold) >
+    // Ramadan (violet). The Friday prayer row stays gold whatever the card is.
+    let cardKind = '';
+    let cardRibbon = '';
+    if (getEidInfo(fullDate)) {
+        cardKind = 'eid';
+        cardRibbon = strings.eidRibbon;
+    } else if (fullDate.getDay() === 5) {
+        cardKind = 'jumah';
+        cardRibbon = strings.jumahMubarak;
+    } else if (getRamadanPeriod(fullDate)) {
+        cardKind = 'ramadan';
+        cardRibbon = strings.ramadanRibbon;
+    }
+
     const isFriday = fullDate.getDay() === 5;
     const duha = addMinutesToTimeString(sunrise, DUHA_MINUTES_AFTER_SUNRISE);
     const forbiddenAfterSunriseEnd = addMinutesToTimeString(
@@ -1519,7 +1538,7 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
 
     return `
     <div class="swiper-slide">
-        <div class="day-card${isFriday ? ' day-card--jumah' : ''}"${isFriday ? ` data-jumah="${strings.jumahMubarak}"` : ''}>
+        <div class="day-card${isFriday ? ' day-card--friday' : ''}${cardKind ? ` day-card--${cardKind}` : ''}"${cardRibbon ? ` data-ribbon="${cardRibbon}"` : ''}>
             ${ramadanBanner}
             <div class="date-heading">
                 ${dayBadge}
@@ -1536,7 +1555,7 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
                     <span class="time">${sunrise}</span>
                 </div>
                 <div class="prayer prayer--voluntary"${duhaInterval}>
-                    <span class="name">${getIconBadge(PRAYER_ICONS.duha)}${prayerNames.duha}${nowBadgeHtml}</span>
+                    <span class="name">${getPrayedCheckHtml(fullDate, 'duha', prayerNames.duha)}${getIconBadge(PRAYER_ICONS.duha)}${prayerNames.duha}${nowBadgeHtml}</span>
                     ${getTimeRangeHtml(duha, duhaEnd)}
                 </div>
                 ${zenithNoteHtml}
@@ -1561,7 +1580,7 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
                 </div>
                 ${getRecommendedNoteHtml(isha, firstThirdEnd, nightMidpoint, nextDayFajr)}
                 <div class="prayer prayer--voluntary">
-                    <span class="name">${getIconBadge(PRAYER_ICONS.tehajjud)}${prayerNames.tahajjud}</span>
+                    <span class="name">${getPrayedCheckHtml(fullDate, 'tahajjud', prayerNames.tahajjud)}${getIconBadge(PRAYER_ICONS.tehajjud)}${prayerNames.tahajjud}</span>
                     ${getTimeRangeHtml(tehajjud, nextDayFajr)}
                 </div>
             </div>

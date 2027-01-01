@@ -586,7 +586,7 @@ main#content {
     border-radius: var(--radius-pill);
     margin-bottom: 16px;
     color: #fff;
-    background: linear-gradient(90deg, #30d081, #cfd030);
+    background: linear-gradient(90deg, #8b7cf0, #4f3fc4);
 }
 
 .eid-banner {
@@ -598,8 +598,8 @@ main#content {
     padding: 0.5em 1em;
     border-radius: var(--radius-pill);
     margin-bottom: 16px;
-    color: #5c4200;
-    background: linear-gradient(90deg, #ffd76a, #ffb454);
+    color: #fff;
+    background: linear-gradient(90deg, #ff7eb3, #e11d74);
 }
 
 .date-heading {
@@ -1393,7 +1393,7 @@ main#content {
     box-shadow: 0 10px 28px rgba(217, 165, 32, 0.32);
 }
 .day-card--jumah::before {
-    content: attr(data-jumah);
+    content: attr(data-ribbon);
     position: absolute;
     top: -13px;
     left: 50%;
@@ -1408,20 +1408,20 @@ main#content {
     white-space: nowrap;
     box-shadow: 0 2px 8px rgba(120, 80, 0, 0.35);
 }
-.day-card--jumah .prayer--jumah {
+.day-card--friday .prayer--jumah {
     background:
         radial-gradient(circle at 85% -40%, rgba(255, 255, 255, 0.45), transparent 60%),
         linear-gradient(135deg, #f6d365, #d9a520);
     box-shadow: 0 6px 16px rgba(217, 165, 32, 0.45);
 }
-.day-card--jumah .prayer--jumah .name,
-.day-card--jumah .prayer--jumah .time,
-.day-card--jumah .prayer--jumah .icon {
+.day-card--friday .prayer--jumah .name,
+.day-card--friday .prayer--jumah .time,
+.day-card--friday .prayer--jumah .icon {
     color: #4a3200;
 }
-.day-card--jumah .prayer--jumah .icon-badge { background: rgba(255, 255, 255, 0.4); }
-.day-card--jumah .prayer--jumah .time-end { background: rgba(74, 50, 0, 0.14); color: #4a3200; }
-.day-card--jumah .prayer--jumah.prayer--current { box-shadow: 0 0 0 2px #4a3200; }
+.day-card--friday .prayer--jumah .icon-badge { background: rgba(255, 255, 255, 0.4); }
+.day-card--friday .prayer--jumah .time-end { background: rgba(74, 50, 0, 0.14); color: #4a3200; }
+.day-card--friday .prayer--jumah.prayer--current { box-shadow: 0 0 0 2px #4a3200; }
 .day-card--jumah .date { color: #b07d00; }
 :root[data-theme='dark'] .day-card--jumah .date { color: #f6d365; }
 
@@ -1446,8 +1446,8 @@ main#content {
 .prayer-check svg { width: 1.1em; height: 1.1em; }
 .prayer-check:active { transform: scale(0.88); }
 .prayer-check.is-done { background: var(--color-primary); color: #fff; }
-.day-card--jumah .prayer--jumah .prayer-check { border-color: #4a3200; }
-.day-card--jumah .prayer--jumah .prayer-check.is-done { background: #4a3200; color: #f6d365; }
+.day-card--friday .prayer--jumah .prayer-check { border-color: #4a3200; }
+.day-card--friday .prayer--jumah .prayer-check.is-done { background: #4a3200; color: #f6d365; }
 .prayer--jumah .prayer-check { border-color: #fff; }
 .prayer--jumah .prayer-check.is-done { background: #fff; color: var(--color-primary-dark); }
 
@@ -1518,15 +1518,56 @@ main#content {
 }
 
 /* Friday row keeps its gold gradient, with a light accent bar when done */
-.day-card--jumah .prayer--jumah:has(.prayer-check.is-done) {
+.day-card--friday .prayer--jumah:has(.prayer-check.is-done) {
     background:
         radial-gradient(circle at 85% -40%, rgba(255, 255, 255, 0.45), transparent 60%),
         linear-gradient(135deg, #f6d365, #d9a520);
     box-shadow: inset 4px 0 0 #4a3200, 0 6px 16px rgba(217, 165, 32, 0.45);
 }
-.day-card--jumah .prayer--jumah:has(.prayer-check.is-done) .name { color: #4a3200; }
-.day-card--jumah .prayer--jumah .prayer-check { background: rgba(255, 255, 255, 0.55); color: rgba(74, 50, 0, 0.3); }
-.day-card--jumah .prayer--jumah .prayer-check.is-done { background: #4a3200; color: #f6d365; box-shadow: none; }
+.day-card--friday .prayer--jumah:has(.prayer-check.is-done) .name { color: #4a3200; }
+.day-card--friday .prayer--jumah .prayer-check { background: rgba(255, 255, 255, 0.55); color: rgba(74, 50, 0, 0.3); }
+.day-card--friday .prayer--jumah .prayer-check.is-done { background: #4a3200; color: #f6d365; box-shadow: none; }
 
 .app-version { margin: 1rem 0 0; text-align: center; color: var(--color-muted); font-size: 0.8rem; }
 .modal__card p.app-version { color: var(--color-muted); font-size: 0.8rem; }
+
+/* Ramadan (violet) and Eid (rose) cards; Jumu'ah stays gold. */
+.day-card--ramadan,
+.day-card--eid { position: relative; }
+.day-card--ramadan::before,
+.day-card--eid::before {
+    content: attr(data-ribbon);
+    position: absolute;
+    top: -13px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.2em 1em;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+.day-card--ramadan {
+    border: 2px solid #6d5bd0;
+    background: radial-gradient(circle at 50% -10%, rgba(139, 124, 240, 0.25), transparent 55%), var(--color-surface);
+    box-shadow: 0 10px 28px rgba(79, 63, 196, 0.3);
+}
+.day-card--ramadan::before {
+    background: linear-gradient(90deg, #8b7cf0, #4f3fc4);
+    box-shadow: 0 2px 8px rgba(40, 30, 120, 0.4);
+}
+.day-card--ramadan .date { color: #5b4bd1; }
+:root[data-theme='dark'] .day-card--ramadan .date { color: #b4a9ff; }
+.day-card--eid {
+    border: 2px solid #e11d74;
+    background: radial-gradient(circle at 50% -10%, rgba(255, 126, 179, 0.3), transparent 55%), var(--color-surface);
+    box-shadow: 0 10px 28px rgba(225, 29, 116, 0.32);
+}
+.day-card--eid::before {
+    background: linear-gradient(90deg, #ff7eb3, #e11d74);
+    box-shadow: 0 2px 8px rgba(120, 10, 60, 0.4);
+}
+.day-card--eid .date { color: #be185d; }
+:root[data-theme='dark'] .day-card--eid .date { color: #ff9cc5; }

@@ -4,7 +4,7 @@ const VISIT_PREFIX = 'visit:';
 const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
 const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check'];
 
-const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'duha', 'tahajjud'];
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 // Validates a { 'YYYY-MM-DD': ['fajr', ...] } map sent by the app.
@@ -147,7 +147,7 @@ export default {
             if (POPUP_EVENTS.includes(type)) rec.popupOff = type === 'hide_button' || type === 'settings_off';
             if (b.settings) rec.settings = cleanSettings(b.settings);
             if (type === 'prayer_check') {
-                const m = /^(\d{4}-\d{2}-\d{2}) (fajr|dhuhr|asr|maghrib|isha) (done|undone)$/.exec(String(b.detail || ''));
+                const m = /^(\d{4}-\d{2}-\d{2}) (fajr|dhuhr|asr|maghrib|isha|duha|tahajjud) (done|undone)$/.exec(String(b.detail || ''));
                 if (!m) return new Response('bad request', { status: 400 });
                 const day = new Set((rec.prayed || {})[m[1]] || []);
                 if (m[3] === 'done') day.add(m[2]); else day.delete(m[2]);
@@ -456,13 +456,13 @@ function logCell(v,types,summary){
 function tasbihCell(v){return logCell(v,['tasbih_open','tasbih_count','tasbih_reset'],function(log){
  var opens=log.filter(function(e){return e.type==='tasbih_open'}).length, c=(v.settings||{}).tasbihCount;
  return el('div','',(opens?'Opened '+opens+'x':'')+(c!==undefined?(opens?' \u00B7 ':'')+'count now '+c:''))})}
-var PRAYER_NAMES={fajr:'Fajr',dhuhr:'Dhuhr',asr:'Asr',maghrib:'Maghrib',isha:'Isha'};
+var PRAYER_NAMES={fajr:'Fajr',dhuhr:'Dhuhr',asr:'Asr',maghrib:'Maghrib',isha:'Isha',duha:'Duha',tahajjud:'Tahajjud'}, OBLIGATORY=['fajr','dhuhr','asr','maghrib','isha'];
 function prayedCell(v){var p=v.prayed||{}, days=Object.keys(p).filter(function(d){return p[d].length}).sort().reverse(), open=false, box=el('div','opens');
  if(!days.length){box.appendChild(el('span','muted','None')); return box}
  var list=el('div'), tog=el('button','otoggle');
  function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
   (open?days:days.slice(0,3)).forEach(function(d){var names=p[d].map(function(k){return PRAYER_NAMES[k]||k}).join(', ');
-   list.appendChild(el('div','oline',d+' \u2013 '+p[d].length+'/5: '+names))});
+   list.appendChild(el('div','oline',d+' \u2013 '+p[d].filter(function(k){return OBLIGATORY.indexOf(k)>-1}).length+'/5: '+names))});
   tog.textContent=open?'Show less':'Show all '+days.length+' days'; tog.hidden=days.length<=3}
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
