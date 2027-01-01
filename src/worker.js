@@ -692,7 +692,7 @@ tr:hover td{background:var(--alt)}
  <h2 class="sec" id="pinhead" hidden>&#128204; Pinned</h2>
  <div class="card pinbox" id="pinbox" hidden><table class="people"><tbody id="pinrows"></tbody></table></div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table class="people"><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>App version</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table class="people"><thead><tr><th>Name</th><th>Last opened</th><th>App version</th><th>Device</th><th>Prayers marked</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -865,6 +865,12 @@ function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId
   var pb=el('button','pinbtn'+(isPinned?' on':''),isPinned?'Unpin':'Pin to top'); pb.type='button';
   pb.onclick=function(){var p=getPins(),i=p.indexOf(v.deviceId); if(i>-1)p.splice(i,1); else p.push(v.deviceId); setPins(p); renderPeople()};
   nm.appendChild(pb); cell('Name',nm);
+  // The four things most wanted at a glance come first.
+  var f=new Date(v.firstSeen),l=new Date(v.lastSeen);
+  var ls=el('div'); ls.appendChild(el('div','',l.toLocaleString())); ls.appendChild(el('div','muted',ago(l))); cell('Last opened',ls);
+  cell('App version',el('span','badge b-pwa',v.version?'v'+v.version:'-'));
+  var dv=el('span','',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
+  cell('Prayers marked',prayedCell(v));
   cell('Opens',el('span','badge b-pwa',String(v.count)));
   var tl=tally[v.deviceId]||{yes:0,no:0};
   cell('Yes',el('span','badge b-yes',String(tl.yes)));
@@ -874,20 +880,15 @@ function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId
    var lt=new Date(la.receivedAt); lac.appendChild(el('div','muted',lt.toLocaleString())); lac.appendChild(el('div','muted',ago(lt)))}
   else lac.appendChild(document.createTextNode('-'));
   cell('Last answer',lac);
-  var f=new Date(v.firstSeen),l=new Date(v.lastSeen);
-  var ls=el('div'); ls.appendChild(el('div','',l.toLocaleString())); ls.appendChild(el('div','muted',ago(l))); cell('Last opened',ls);
   cell('First opened',f.toLocaleDateString());
   cell('IP',el('span','mono',v.ip||'-'));
   cell('Country',v.country||'-');
-  cell('App version',el('span','badge b-pwa',v.version?'v'+v.version:'-'));
   cell('Opened as',el('span','badge '+(v.standalone?'b-pwa':'b-web'),v.standalone?'Installed app':'Browser'));
-  var dv=el('span','muted',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
   cell('App opens',opensCell(v));
   cell('Welcome popup',popupCell(v));
   cell('Tasbih',tasbihCell(v));
   cell('Settings',settingsCell(v));
   cell('Qibla location',qiblaCell(v));
-  cell('Prayers marked',prayedCell(v));
   cell('Checkmark tutorial',tutorialCell(v));
   cell('Calendar tutorial',tutorialCell(v,'islamic_tutorial_done','islamic_tutorial_skip'));
   cell('Tasbih tutorial',tutorialCell(v,'tasbih_tutorial_done','tasbih_tutorial_skip'));

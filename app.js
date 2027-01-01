@@ -93,8 +93,9 @@ const STRINGS = {
         shareLabel: 'Споделяне на молитви',
         shareHelp: 'Когато е включено (по подразбиране), други хора с тази опция виждат (с името ти, ако си го задал), че си изпълнил молитва, а ти виждаш техните при влизане в приложението. Можеш да го изключиш по всяко време – споделеното се изтрива.',
         feedTitle: 'Изпълнени молитви',
-        feedAnon: 'Някой от общността',
-        feedLine: (name, prayer) => `${name} изпълни ${prayer} ✓`,
+        feedAnon: 'Анонимен потребител',
+        feedLine: (name, prayer) =>
+            `${name} отбеляза, че е изкланял ${prayer.toLowerCase()}`,
         feedMore: (n) => `и още ${n}`,
         prayedPraise: 'Машаллах! 🤲',
         prayedAllFive: 'Всичките пет намаза днес! 🎉',
@@ -219,8 +220,9 @@ const STRINGS = {
         shareLabel: 'Prayer sharing',
         shareHelp: 'When on (the default), other people with this option see (with your name, if you set one) that you completed a prayer, and you see theirs when you open the app. You can switch it off any time \u2013 what you shared is deleted.',
         feedTitle: 'Prayers completed',
-        feedAnon: 'Someone from the community',
-        feedLine: (name, prayer) => `${name} completed ${prayer} ✓`,
+        feedAnon: 'Anonymous user',
+        feedLine: (name, prayer) =>
+            `${name} marked that they prayed ${prayer.toLowerCase()}`,
         feedMore: (n) => `and ${n} more`,
         prayedPraise: 'MashaAllah! 🤲',
         prayedAllFive: 'All five prayers today! 🎉',
