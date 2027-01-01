@@ -165,6 +165,8 @@ export default {
                 // Tutorials queued from the admin panel are handed over once, then cleared.
                 pendingTutorials: []
             };
+            // Keep every other field (notification log, delivery marker, ...) that this handler does not manage.
+            for (const k of Object.keys(old)) if (!(k in rec)) rec[k] = old[k];
             applyName(rec, b.name, now);
             rec.usage = old.usage;
             rec.city = old.city;
@@ -221,17 +223,18 @@ export default {
                         if (v && v.t === sentAt) { fromId = k.name.split(':')[3] || ''; break; }
                     }
                     seen.push({
-                        t: now,
+                        id: notificationId(date, prayer, fromId, sentAt),
                         from: String(it.name || '').slice(0, 60),
                         fromId,
                         key: prayer,
                         date,
                         sentAt,
-                        text: String(it.text || '').slice(0, 200)
+                        text: String(it.text || '').slice(0, 200),
+                        seenAt: now
                     });
                 }
                 if (!seen.length) return new Response('bad request', { status: 400 });
-                rec.notifications = [...(rec.notifications || []), ...seen].slice(-100);
+                seen.forEach((entry) => upsertNotification(rec, entry));
             }
             if (type === 'prayer_check') {
                 const m = /^(\d{4}-\d{2}-\d{2}) (fajr|dhuhr|asr|maghrib|isha|duha|tahajjud) (done|undone)$/.exec(String(b.detail || ''));
@@ -275,6 +278,7 @@ export default {
                 return new Response(LOGIN_HTML, { headers: htmlHeaders });
             }
             const [answers, visits] = await Promise.all([loadAnswers(env), loadVisits(env)]);
+            await attachPending(env, visits);
             if (url.pathname === '/api/answers') return Response.json({ answers, visits });
             const hasCreds = hasCredentials(env, cfg);
             const auth = {
@@ -316,6 +320,17 @@ const FEED_PREFIX = 'feed:';
 const FEEDOPT_PREFIX = 'feedopt:';
 const FEED_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const FEED_TTL = 2 * 24 * 60 * 60;
+
+// Lifecycle of each sharing notification for a person: sent (by the sender), delivered (their app
+// asked for it) and seen (shown on their screen). Kept in rec.notificationLog, newest last.
+const notificationId = (date, key, fromId, sentAt) => `${date}:${key}:${fromId}:${sentAt}`;
+function upsertNotification(rec, entry) {
+    const log = Array.isArray(rec.notificationLog) ? rec.notificationLog : [];
+    const i = log.findIndex((e) => e.id === entry.id);
+    if (i > -1) log[i] = { ...log[i], ...entry };
+    else log.push(entry);
+    rec.notificationLog = log.slice(-100);
+}
 
 async function handleFeed(request, env, url) {
     const deviceId = String(
@@ -371,7 +386,7 @@ async function handleFeed(request, env, url) {
     }
 
     if (url.pathname === '/api/feed' && request.method === 'GET') {
-        const items = [];
+        const found = [];
         let cursor;
         do {
             const page = await env.ANSWERS.list({ prefix: FEED_PREFIX, cursor });
@@ -379,13 +394,35 @@ async function handleFeed(request, env, url) {
                 const [, date, prayer, other] = k.name.split(':');
                 if (other === id || !DATE_KEY.test(date || '') || !FEED_PRAYERS.includes(prayer)) continue;
                 const v = JSON.parse((await env.ANSWERS.get(k.name)) || 'null');
-                if (v) items.push({ name: v.n || '', key: prayer, date, t: v.t });
-                if (items.length >= 200) break;
+                if (v) found.push({ name: v.n || '', key: prayer, date, t: v.t, fromId: other });
+                if (found.length >= 200) break;
             }
-            cursor = page.list_complete || items.length >= 200 ? undefined : page.cursor;
+            cursor = page.list_complete || found.length >= 200 ? undefined : page.cursor;
         } while (cursor);
-        items.sort((x, y) => y.t.localeCompare(x.t));
-        return jsonRes({ items: items.slice(0, 30) });
+        found.sort((x, y) => y.t.localeCompare(x.t));
+
+        // Admin tracking: entries newer than the last delivery are "delivered" to this person now.
+        // The first fetch only sets the baseline (older entries are not shown as notifications).
+        const rec = JSON.parse((await env.ANSWERS.get(VISIT_PREFIX + id)) || 'null');
+        if (rec) {
+            const now = new Date().toISOString();
+            const newest = found.length ? found[0].t : now;
+            if (!rec.feedDeliveredUpTo) {
+                rec.feedDeliveredUpTo = newest;
+            } else {
+                for (const it of found.filter((i) => i.t > rec.feedDeliveredUpTo).reverse()) {
+                    upsertNotification(rec, {
+                        id: notificationId(it.date, it.key, it.fromId, it.t),
+                        from: it.name, fromId: it.fromId, key: it.key, date: it.date, sentAt: it.t, deliveredAt: now
+                    });
+                }
+                if (newest > rec.feedDeliveredUpTo) rec.feedDeliveredUpTo = newest;
+            }
+            rec.feedFetchedAt = now;
+            await env.ANSWERS.put(VISIT_PREFIX + id, JSON.stringify(rec));
+        }
+        // Device ids are never sent to other people.
+        return jsonRes({ items: found.slice(0, 30).map(({ name, key, date, t }) => ({ name, key, date, t })) });
     }
 
     return jsonRes({ error: 'Not found' }, 404);
@@ -661,6 +698,37 @@ async function loadVisits(env) {
     return out.sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
 }
 
+// For the admin panel: which sharing notifications are waiting for each person right now, i.e.
+// feed entries from other people that were sent after this person's last delivery.
+async function attachPending(env, visits) {
+    const entries = [];
+    let cursor;
+    do {
+        const page = await env.ANSWERS.list({ prefix: FEED_PREFIX, cursor });
+        for (const k of page.keys) {
+            const [, date, prayer, fromId] = k.name.split(':');
+            const v = JSON.parse((await env.ANSWERS.get(k.name)) || 'null');
+            if (v) entries.push({ date, key: prayer, fromId, from: v.n || '', sentAt: v.t });
+            if (entries.length >= 300) break;
+        }
+        cursor = page.list_complete || entries.length >= 300 ? undefined : page.cursor;
+    } while (cursor);
+    const opted = new Set();
+    cursor = undefined;
+    do {
+        const page = await env.ANSWERS.list({ prefix: FEEDOPT_PREFIX, cursor });
+        page.keys.forEach((k) => opted.add(k.name.slice(FEEDOPT_PREFIX.length)));
+        cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+    entries.sort((x, y) => y.sentAt.localeCompare(x.sentAt));
+    for (const v of visits) {
+        v.sharingOn = opted.has(v.deviceId);
+        v.pending = v.sharingOn && v.feedDeliveredUpTo
+            ? entries.filter((e) => e.fromId !== v.deviceId && e.sentAt > v.feedDeliveredUpTo)
+            : [];
+    }
+}
+
 // Data is embedded as JSON and rendered client-side with textContent (no HTML injection).
 function renderAdmin(answers, visits, auth) {
     const data = JSON.stringify({ answers, visits }).replace(/</g, '\\u003c');
@@ -742,6 +810,7 @@ tr:hover td{background:var(--alt)}
 .pinbtn{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.25em .9em;font-size:.78rem;font-weight:700}
 .namehist{margin-top:.35rem;font-size:.85rem}.nh-line{padding:.05rem 0}.nh-now{font-weight:700}
 .people td[data-l="Feature usage"]{grid-column:span 2}
+.notif-chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.3rem}.notif-h{margin-top:.5rem;font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .notif-line{padding:.3rem 0;border-top:1px dashed var(--border)}.notif-line:first-child{border-top:0}.notif-text{font-weight:600}
 .use-line{padding:.1rem 0}.use-line.dim{color:var(--muted)}.use-ico{display:inline-block;width:1.4rem}
 .pinbtn.on{background:var(--primary);border-color:var(--primary);color:#fff}
@@ -797,7 +866,7 @@ tr:hover td{background:var(--alt)}
  <h2 class="sec" id="pinhead" hidden>&#128204; Pinned</h2>
  <div class="card pinbox" id="pinbox" hidden><table class="people"><tbody id="pinrows"></tbody></table></div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table class="people"><thead><tr><th>Name</th><th>Last opened</th><th>App version</th><th>Device</th><th>Prayers marked</th><th>Feature usage</th><th>Notifications seen</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table class="people"><thead><tr><th>Name</th><th>Last opened</th><th>App version</th><th>Device</th><th>Prayers marked</th><th>Feature usage</th><th>Notifications</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Checkmark tutorial</th><th>Calendar tutorial</th><th>Tasbih tutorial</th><th>Qibla tutorial</th><th>Show tutorial again</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -950,17 +1019,34 @@ function usageCell(v){var u=usageOf(v),box=el('div','usage');
  if(hist.length>1){var h=hist.slice(-5).map(function(e){return e.city+' ('+new Date(e.t).toLocaleDateString()+')'}).join(' \u2192 ');
   box.appendChild(el('div','muted','Changed '+(hist.length-1)+'\u00D7: '+(hist.length>5?'\u2026 \u2192 ':'')+h))}
  return box}
-/* Sharing notifications this person was shown: when, from whom, and what it said. */
-function notifCell(v){var log=(v.notifications||[]).slice().reverse(), open=false, box=el('div','opens');
- if(!log.length){box.appendChild(el('span','muted','None seen')); return box}
- box.appendChild(el('div','',log.length+' seen'));
- var list=el('div'), tog=el('button','otoggle');
+/* Sharing notifications for this person: waiting now, and the history sent -> delivered -> seen. */
+var PRAYER_LABEL={fajr:'Fajr',dhuhr:'Dhuhr',asr:'Asr',maghrib:'Maghrib',isha:'Isha'};
+function fmtT(iso){return iso?new Date(iso).toLocaleString():'-'}
+function notifLogOf(v){var log=(v.notificationLog||[]).slice();
+ if(!log.length&&v.notifications)log=v.notifications.map(function(n){return {from:n.from,fromId:n.fromId,key:n.key,date:n.date,sentAt:n.sentAt,text:n.text,seenAt:n.t}});return log}
+function notifCell(v){var log=notifLogOf(v).reverse(), pend=v.pending||[], open=false, box=el('div','opens');
+ if(!v.sharingOn&&!log.length){box.appendChild(el('span','muted','Sharing is off \u2013 nothing scheduled')); return box}
+ var seen=log.filter(function(e){return e.seenAt}).length, delivered=log.filter(function(e){return e.deliveredAt}).length;
+ var chips=el('div','notif-chips');
+ chips.appendChild(el('span','badge '+(pend.length?'b-no':'b-web'),'\u23F3 Waiting '+pend.length));
+ chips.appendChild(el('span','badge b-web','Delivered '+delivered));
+ chips.appendChild(el('span','badge b-pwa','\u2713 Seen '+seen));
+ box.appendChild(chips);
  function byId(id){for(var i=0;i<VISITS.length;i++){if(VISITS[i].deviceId===id)return VISITS[i]}return null}
+ if(pend.length){box.appendChild(el('div','notif-h','Scheduled \u2013 shown the next time they open the app'));
+  pend.slice(0,5).forEach(function(n){var d=el('div','notif-line');
+   d.appendChild(el('div','',(n.from||'Anonymous user')+' \u00B7 '+(PRAYER_LABEL[n.key]||n.key)+' '+n.date));
+   d.appendChild(el('div','muted','sent '+fmtT(n.sentAt))); box.appendChild(d)});
+  if(pend.length>5)box.appendChild(el('div','muted','and '+(pend.length-5)+' more'))}
+ if(!log.length){return box}
+ box.appendChild(el('div','notif-h','History'));
+ var list=el('div'), tog=el('button','otoggle');
  function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
   (open?log:log.slice(0,3)).forEach(function(n){var d=el('div','notif-line'), sender=byId(n.fromId);
-   d.appendChild(el('div','',new Date(n.t).toLocaleString())); 
-   d.appendChild(el('div','muted','From: '+(n.from||'Anonymous user')+(sender&&sender.name&&sender.name!==n.from?' (now '+sender.name+')':'')+' \u00B7 sent '+new Date(n.sentAt).toLocaleTimeString()));
-   d.appendChild(el('div','notif-text','\u201C'+n.text+'\u201D')); list.appendChild(d)});
+   var status=n.seenAt?'\u2713 Seen':'Delivered, not shown';
+   d.appendChild(el('div','',status+' \u00B7 From: '+(n.from||'Anonymous user')+(sender&&sender.name&&sender.name!==n.from?' (now '+sender.name+')':'')));
+   d.appendChild(el('div','muted','sent '+fmtT(n.sentAt)+(n.deliveredAt?' \u2192 delivered '+fmtT(n.deliveredAt):'')+(n.seenAt?' \u2192 seen '+fmtT(n.seenAt):'')));
+   d.appendChild(el('div','notif-text',n.text?'\u201C'+n.text+'\u201D':(PRAYER_LABEL[n.key]||n.key)+' '+n.date)); list.appendChild(d)});
   tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=3}
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
@@ -1030,7 +1116,7 @@ function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId
   var dv=el('span','',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
   cell('Prayers marked',prayedCell(v));
   cell('Feature usage',usageCell(v));
-  cell('Notifications seen',notifCell(v));
+  cell('Notifications',notifCell(v));
   cell('Opens',el('span','badge b-pwa',String(v.count)));
   var tl=tally[v.deviceId]||{yes:0,no:0};
   cell('Yes',el('span','badge b-yes',String(tl.yes)));
