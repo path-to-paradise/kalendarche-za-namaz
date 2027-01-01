@@ -230,7 +230,8 @@ export default {
                         date,
                         sentAt,
                         text: String(it.text || '').slice(0, 200),
-                        seenAt: now
+                        seenAt: now,
+                        channel: b.channel === 'system' ? 'system' : 'app'
                     });
                 }
                 if (!seen.length) return new Response('bad request', { status: 400 });
@@ -1043,7 +1044,7 @@ function notifCell(v){var log=notifLogOf(v).reverse(), pend=v.pending||[], open=
  var list=el('div'), tog=el('button','otoggle');
  function draw(){list.textContent=''; list.className=open?'opens-scroll':'';
   (open?log:log.slice(0,3)).forEach(function(n){var d=el('div','notif-line'), sender=byId(n.fromId);
-   var status=n.seenAt?'\u2713 Seen':'Delivered, not shown';
+   var status=n.seenAt?'\u2713 Seen'+(n.channel==='system'?' (system notification)':''):'Delivered, not shown';
    d.appendChild(el('div','',status+' \u00B7 From: '+(n.from||'Anonymous user')+(sender&&sender.name&&sender.name!==n.from?' (now '+sender.name+')':'')));
    d.appendChild(el('div','muted','sent '+fmtT(n.sentAt)+(n.deliveredAt?' \u2192 delivered '+fmtT(n.deliveredAt):'')+(n.seenAt?' \u2192 seen '+fmtT(n.seenAt):'')));
    d.appendChild(el('div','notif-text',n.text?'\u201C'+n.text+'\u201D':(PRAYER_LABEL[n.key]||n.key)+' '+n.date)); list.appendChild(d)});
@@ -1084,7 +1085,7 @@ function qiblaCell(v){var log=(v.events||[]).filter(function(e){return e.type===
   tog.textContent=open?'Show less':'Show all '+log.length; tog.hidden=log.length<=3}
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(el('div','',log.length+' use'+(log.length>1?'s':''))); box.appendChild(list); box.appendChild(tog); return box}
-var SETTING_NAMES={theme:'Theme',color:'Color',prayerNames:'Prayer names',language:'Language',city:'City',notes:'Forbidden/recommended notes',welcomePopup:'Welcome popup',prayerSharing:'Shares prayers with others'};
+var SETTING_NAMES={theme:'Theme',color:'Color',prayerNames:'Prayer names',language:'Language',city:'City',notes:'Forbidden/recommended notes',welcomePopup:'Welcome popup',prayerSharing:'Shares prayers with others',systemNotifications:'Desktop notifications'};
 function settingsCell(v){return logCell(v,['settings_open','setting_change'],function(log){
  var box=el('div'), s=v.settings||{}, opens=log.filter(function(e){return e.type==='settings_open'}).length;
  box.appendChild(el('div','',opens?'Opened Settings '+opens+'x':'Settings not opened'));

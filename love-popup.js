@@ -22,7 +22,8 @@
             notes: get('show-time-notes') === 'on' ? 'shown' : 'hidden',
             welcomePopup: isIphone ? (isEnabled() ? 'on' : 'off') : 'n/a',
             tasbihCount: get('tasbih-count') || '0',
-            prayerSharing: get('prayerSharing') === 'off' ? 'off' : 'on'
+            prayerSharing: get('prayerSharing') === 'off' ? 'off' : 'on',
+            systemNotifications: get('systemNotifications') === 'on' ? 'on' : 'off'
         };
     };
 

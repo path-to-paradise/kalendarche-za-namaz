@@ -12,7 +12,9 @@
     var NAME_KEY = 'love-popup-name';
     var DEVICE_KEY = 'love-popup-device';
     var PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+    var SYS_KEY = 'systemNotifications';
     var lastCheck = 0;
+    var CHECK_EVERY_MS = 30000; // keep checking while the app stays open (desktop tabs stay open for hours)
 
     function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -56,6 +58,43 @@
     });
     refreshButtons();
 
+    // --- Desktop (system) notifications: optional, needs the browser's permission ------
+    var sysWrap = document.getElementById('sys-notif-setting');
+    var sysBtns = document.querySelectorAll('[data-sysnotif]');
+    var sysMsg = document.getElementById('sys-notif-msg');
+    function sysSupported() { return typeof window.Notification === 'function'; }
+    function sysOn() { return get(SYS_KEY) === 'on' && sysSupported() && Notification.permission === 'granted'; }
+    function refreshSys() {
+        sysBtns.forEach(function (b) { b.classList.toggle('is-active', (b.dataset.sysnotif === 'on') === sysOn()); });
+    }
+    if (sysWrap && sysSupported()) {
+        sysWrap.hidden = false;
+        sysBtns.forEach(function (b) {
+            b.addEventListener('click', function () {
+                sysMsg.hidden = true;
+                if (b.dataset.sysnotif === 'off') {
+                    set(SYS_KEY, 'off');
+                    refreshSys();
+                    track('desktop notifications = off');
+                    return;
+                }
+                // The permission prompt must come from a tap/click.
+                Notification.requestPermission().then(function (result) {
+                    if (result === 'granted') {
+                        set(SYS_KEY, 'on');
+                        track('desktop notifications = on');
+                    } else {
+                        set(SYS_KEY, 'off');
+                        sysMsg.textContent = t().sysDenied;
+                        sysMsg.hidden = false;
+                    }
+                    refreshSys();
+                });
+            });
+        });
+        refreshSys();
+    }
+
     // --- Share a prayer when it is marked -------------------------------
     document.addEventListener('app-track', function (e) {
         var d = e.detail;
@@ -87,6 +126,27 @@
         var sum = 0;
         for (var i = 0; i < name.length; i++) sum += name.charCodeAt(i);
         return AVATAR_COLORS[sum % AVATAR_COLORS.length];
+    }
+
+    // Tell the server which notifications this person was just shown (for the admin panel).
+    function reportSeen(shown, channel) {
+        var S = t();
+        post('/api/event', {
+            deviceId: deviceId(),
+            name: get(NAME_KEY) || '',
+            type: 'notification_seen',
+            detail: shown.length + ' shown',
+            channel: channel,
+            items: shown.map(function (it) {
+                return {
+                    name: it.name || '',
+                    key: it.key,
+                    date: it.date,
+                    t: it.t,
+                    text: (it.name || S.feedAnon) + ' ' + S.feedRest(prayerLabel(it))
+                };
+            })
+        });
     }
 
     function show(items) {
@@ -194,22 +254,7 @@
 
         var shown = items.slice(0, 5);
         shown.forEach(addCard);
-        // Tell the server which notifications this person was just shown (for the admin panel).
-        post('/api/event', {
-            deviceId: deviceId(),
-            name: get(NAME_KEY) || '',
-            type: 'notification_seen',
-            detail: shown.length + ' shown',
-            items: shown.map(function (it) {
-                return {
-                    name: it.name || '',
-                    key: it.key,
-                    date: it.date,
-                    t: it.t,
-                    text: (it.name || S.feedAnon) + ' ' + S.feedRest(prayerLabel(it))
-                };
-            })
-        });
+        reportSeen(shown, 'app');
         if (items.length > 5) {
             var more = document.createElement('div');
             more.className = 'feed-stack__more';
@@ -219,6 +264,26 @@
         update();
         document.body.appendChild(stack);
         if (navigator.vibrate) navigator.vibrate(25);
+    }
+
+    function showSystem(items) {
+        var S = t();
+        var shown = [];
+        items.slice(0, 3).forEach(function (it) {
+            try {
+                var n = new Notification(it.name || S.feedAnon, {
+                    body: S.feedRest(prayerLabel(it)),
+                    tag: 'prayer-' + it.date + '-' + it.key + '-' + it.t,
+                    icon: '/images/144x144.png'
+                });
+                n.onclick = function () { window.focus(); n.close(); };
+                shown.push(it);
+            } catch (e) {}
+        });
+        if (items.length > 3) {
+            try { new Notification(S.feedMore(items.length - 3), { tag: 'prayer-more', icon: '/images/144x144.png' }); } catch (e) {}
+        }
+        if (shown.length) reportSeen(shown, 'system');
     }
 
     // Sharing is on by default: register this device once (no popup while the app is
@@ -233,8 +298,9 @@
     }
 
     function check(retried) {
-        if (!enabled() || document.hidden) return;
-        if (!retried && Date.now() - lastCheck < 60000) return;
+        // In the background only when system notifications are on (so one can pop up).
+        if (!enabled() || (document.hidden && !sysOn())) return;
+        if (!retried && Date.now() - lastCheck < 15000) return; // at most one request every 15 s
         lastCheck = Date.now();
         fetch('/api/feed?deviceId=' + encodeURIComponent(deviceId()))
             .then(function (r) {
@@ -250,7 +316,9 @@
                 var fresh = j.items.filter(function (i) { return i.t > seen; });
                 if (!fresh.length) return;
                 set(SEEN_KEY, fresh[0].t); // the list is newest first
-                show(fresh);
+                // Away from the app (another tab or window): a system notification; otherwise the cards.
+                if (sysOn() && (document.hidden || !document.hasFocus())) showSystem(fresh);
+                else show(fresh);
             })
             .catch(function () {});
     }
@@ -266,4 +334,7 @@
         }
     }, 500);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('focus', function () { check(); });
+    // Keep checking while the app stays open, so new prayers arrive without reloading.
+    setInterval(function () { check(); }, CHECK_EVERY_MS);
 })();

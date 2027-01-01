@@ -575,6 +575,16 @@
                     </div>
                     <p class="share-help" data-i18n="shareHelp"></p>
 
+                    <div id="sys-notif-setting" hidden>
+                        <p class="settings-section-label" data-i18n="sysLabel">Известия на компютъра</p>
+                        <div class="theme-toggle" role="group">
+                            <button type="button" class="theme-toggle__option" data-sysnotif="on" data-i18n="introOn">Включено</button>
+                            <button type="button" class="theme-toggle__option" data-sysnotif="off" data-i18n="introOff">Изключено</button>
+                        </div>
+                        <p class="share-help" data-i18n="sysHelp"></p>
+                        <p id="sys-notif-msg" class="share-help sys-msg" hidden></p>
+                    </div>
+
                     <p class="settings-section-label" data-i18n="nameLabel">Твоето име</p>
                     <form id="name-form" class="name-form" autocomplete="off">
                         <input id="name-input" class="name-input" type="text" maxlength="60" data-i18n-placeholder="namePlaceholder" placeholder="Въведи името си" />

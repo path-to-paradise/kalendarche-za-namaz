@@ -2032,3 +2032,18 @@ main#content {
 .day-card--fast::before { background: linear-gradient(90deg, #2dd4bf, #0d9488); box-shadow: 0 2px 8px rgba(8, 80, 74, 0.4); }
 .day-card--fast .date { color: #0f766e; }
 :root[data-theme='dark'] .day-card--fast .date { color: #5eead4; }
+
+/* Desktop: show the notification cards in the top-right corner, below the header. */
+@media (min-width: 720px) {
+    .feed-stack {
+        left: auto;
+        right: 1.25rem;
+        transform: none;
+        top: calc(6rem + var(--safe-top, 0px));
+        width: 24rem;
+    }
+}
+.sys-msg { color: #b91c1c; }
+:root[data-theme='dark'] .sys-msg { color: #fca5a5; }
+
+#sys-notif-setting .settings-section-label { margin-top: 1.4rem; }
