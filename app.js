@@ -99,6 +99,7 @@ const STRINGS = {
         cookieDecline: 'Отказвам',
         cookieAccept: 'Приемам',
         dayToday: 'Днес',
+        prayedAriaLabel: (name) => `Отбележи ${name} като изпълнен`,
         jumahMubarak: '🕌 Джума мубарек',
         dayYesterday: 'Вчера',
         dayTomorrow: 'Утре',
@@ -220,6 +221,7 @@ const STRINGS = {
         cookieDecline: 'Decline',
         cookieAccept: 'Accept',
         dayToday: 'Today',
+        prayedAriaLabel: (name) => `Mark ${name} as prayed`,
         jumahMubarak: '🕌 Jumu’ah Mubarak',
         dayYesterday: 'Yesterday',
         dayTomorrow: 'Tomorrow',
@@ -935,6 +937,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupInstallPrompt();
     setupThemeSettings();
     setupNameSetting();
+    setupPrayedChecks();
     setupNoteVisibilitySettings();
     setupForbiddenTimesInfo();
     setupRecommendedTimesInfo();
@@ -1062,6 +1065,7 @@ function renderPrayerSlides(allNamazForThisYear, swiperInstance) {
     oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
 
     const slideTemplates = [];
+    prayedLogCache = readPrayedLog();
 
     while (currentFullDate < oneYearFromNow) {
         // Month is zero-indexed so we have to add 1 to get the current month
@@ -1099,6 +1103,7 @@ function renderPrayerSlides(allNamazForThisYear, swiperInstance) {
     // appending 365 times individually forces Swiper to re-measure and
     // update its layout on every call, which is slow enough to cause
     // visible lag and dropped swipe gestures on low-powered devices.
+    prayedLogCache = null;
     swiperInstance.appendSlide(slideTemplates);
 
     activeDaySlides = [
@@ -1287,6 +1292,79 @@ function getIntervalAttrs(startDate, endDate) {
     return ` data-start="${startDate.toISOString()}" data-end="${endDate.toISOString()}"`;
 }
 
+// "I prayed it" checkmarks for the five obligatory prayers. Stored only on this
+// device as { 'YYYY-MM-DD': ['fajr', 'asr', ...] } and pruned after a year.
+const PRAYED_STORAGE_KEY = 'prayedLog';
+const PRAYED_CHECK_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+function getDateKey(date) {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function readPrayedLog() {
+    try {
+        return JSON.parse(localStorage.getItem(PRAYED_STORAGE_KEY)) || {};
+    } catch (error) {
+        return {};
+    }
+}
+
+// Parsed once per render instead of once per prayer row (~1800 times).
+let prayedLogCache = null;
+
+function getPrayedCheckHtml(fullDate, prayerKey, label) {
+    const dateKey = getDateKey(fullDate);
+    const done = ((prayedLogCache || readPrayedLog())[dateKey] || []).includes(
+        prayerKey
+    );
+    const strings = getStrings();
+    return `<button type="button" class="prayer-check${done ? ' is-done' : ''}" data-prayed-date="${dateKey}" data-prayed-key="${prayerKey}" aria-pressed="${done}" aria-label="${strings.prayedAriaLabel(label)}">${PRAYED_CHECK_SVG}</button>`;
+}
+
+function setupPrayedChecks() {
+    // Slides are regenerated for ~365 days, so one delegated listener is used.
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('.prayer-check');
+        if (!button) {
+            return;
+        }
+        const { prayedDate, prayedKey } = button.dataset;
+        const log = readPrayedLog();
+        const list = new Set(log[prayedDate] || []);
+        const done = !list.has(prayedKey);
+        if (done) {
+            list.add(prayedKey);
+        } else {
+            list.delete(prayedKey);
+        }
+        if (list.size) {
+            log[prayedDate] = [...list];
+        } else {
+            delete log[prayedDate];
+        }
+        const cutoff = new Date();
+        cutoff.setDate(cutoff.getDate() - 400);
+        const cutoffKey = getDateKey(cutoff);
+        Object.keys(log).forEach((key) => {
+            if (key < cutoffKey) {
+                delete log[key];
+            }
+        });
+        try {
+            localStorage.setItem(PRAYED_STORAGE_KEY, JSON.stringify(log));
+        } catch (error) {}
+        button.classList.toggle('is-done', done);
+        button.setAttribute('aria-pressed', String(done));
+        button.closest('.prayer')?.classList.toggle('prayer--done', done);
+        if (done && navigator.vibrate) {
+            navigator.vibrate(20);
+        }
+    });
+}
+
 function getIconBadge(iconSvg) {
     return `<span class="icon-badge">${iconSvg}</span>`;
 }
@@ -1424,7 +1502,7 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
             </div>
             <div class="prayer-list">
                 <div class="prayer"${fajrInterval}>
-                    <span class="name">${getIconBadge(PRAYER_ICONS.fajr)}${prayerNames.fajr}${nowBadgeHtml}</span>
+                    <span class="name">${getPrayedCheckHtml(fullDate, 'fajr', prayerNames.fajr)}${getIconBadge(PRAYER_ICONS.fajr)}${prayerNames.fajr}${nowBadgeHtml}</span>
                     ${getTimeRangeHtml(down, sunrise)}
                 </div>
                 ${getForbiddenAfterPrayerNoteHtml(prayerNames.fajr, forbiddenAfterSunriseEnd)}
@@ -1438,22 +1516,22 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
                 </div>
                 ${zenithNoteHtml}
                 <div class="prayer${isFriday ? ' prayer--jumah' : ''}"${dhuhrInterval}>
-                    <span class="name">${getIconBadge(PRAYER_ICONS.sun)}${
+                    <span class="name">${getPrayedCheckHtml(fullDate, 'dhuhr', isFriday ? prayerNames.jumah : prayerNames.dhuhr)}${getIconBadge(PRAYER_ICONS.sun)}${
         isFriday ? prayerNames.jumah : prayerNames.dhuhr
     }${nowBadgeHtml}</span>
                     ${getTimeRangeHtml(dhuhr, asr)}
                 </div>
                 <div class="prayer"${asrInterval}>
-                    <span class="name">${getIconBadge(PRAYER_ICONS.sun)}${prayerNames.asr}${nowBadgeHtml}</span>
+                    <span class="name">${getPrayedCheckHtml(fullDate, 'asr', prayerNames.asr)}${getIconBadge(PRAYER_ICONS.sun)}${prayerNames.asr}${nowBadgeHtml}</span>
                     ${getTimeRangeHtml(asr, maghrib)}
                 </div>
                 ${getForbiddenAfterPrayerNoteHtml(prayerNames.asr, maghrib)}
                 <div class="prayer"${maghribInterval}>
-                    <span class="name">${getIconBadge(PRAYER_ICONS.sunset)}${prayerNames.maghrib}${nowBadgeHtml}</span>
+                    <span class="name">${getPrayedCheckHtml(fullDate, 'maghrib', prayerNames.maghrib)}${getIconBadge(PRAYER_ICONS.sunset)}${prayerNames.maghrib}${nowBadgeHtml}</span>
                     ${getTimeRangeHtml(maghrib, isha)}
                 </div>
                 <div class="prayer"${ishaInterval}>
-                    <span class="name">${getIconBadge(PRAYER_ICONS.isha)}${prayerNames.isha}${nowBadgeHtml}</span>
+                    <span class="name">${getPrayedCheckHtml(fullDate, 'isha', prayerNames.isha)}${getIconBadge(PRAYER_ICONS.isha)}${prayerNames.isha}${nowBadgeHtml}</span>
                     ${getTimeRangeHtml(isha, nextDayFajr)}
                 </div>
                 ${getRecommendedNoteHtml(isha, firstThirdEnd, nightMidpoint, nextDayFajr)}

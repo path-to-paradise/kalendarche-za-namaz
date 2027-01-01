@@ -1424,3 +1424,30 @@ main#content {
 .day-card--jumah .prayer--jumah.prayer--current { box-shadow: 0 0 0 2px #4a3200; }
 .day-card--jumah .date { color: #b07d00; }
 :root[data-theme='dark'] .day-card--jumah .date { color: #f6d365; }
+
+/* "I prayed it" checkmark */
+.prayer-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 1.9em;
+    height: 1.9em;
+    padding: 0;
+    border: 2px solid var(--color-primary);
+    border-radius: 50%;
+    background: transparent;
+    color: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.prayer-check svg { width: 1.1em; height: 1.1em; }
+.prayer-check:active { transform: scale(0.88); }
+.prayer-check.is-done { background: var(--color-primary); color: #fff; }
+.prayer:has(.prayer-check.is-done) .name { opacity: 0.75; }
+.day-card--jumah .prayer--jumah .prayer-check { border-color: #4a3200; }
+.day-card--jumah .prayer--jumah .prayer-check.is-done { background: #4a3200; color: #f6d365; }
+.prayer--jumah .prayer-check { border-color: #fff; }
+.prayer--jumah .prayer-check.is-done { background: #fff; color: var(--color-primary-dark); }
