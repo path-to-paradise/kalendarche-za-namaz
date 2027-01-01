@@ -1832,3 +1832,16 @@ main#content {
     75% { opacity: 1; transform: translate(-50%, -14px) scale(1); }
     100% { opacity: 0; transform: translate(-50%, -24px) scale(1); }
 }
+
+/* Simple one-card tutorials */
+.tutorial-card { text-align: center; padding-top: 1.6rem; }
+.tutorial-card .whatsnew-emoji { font-size: 3.4rem; }
+.tutorial-card h3 { margin: 0.4rem 0; }
+.tutorial-card .whatsnew-actions { margin-top: 1.1rem; }
+.intro-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; margin: 0.8rem 0 0.4rem; }
+.intro-item { padding: 0.7rem 0.4rem; border-radius: var(--radius-md, 12px); background: var(--color-surface-alt); }
+.intro-item__emoji { font-size: 1.9rem; line-height: 1.1; }
+.intro-item__label { font-size: 0.85rem; font-weight: 700; margin-top: 0.2rem; color: var(--color-text); }
+.tut-dot { width: 7rem; height: 7rem; margin: 0.6rem auto; }
+.tut-dot__num { font-size: 2.6rem; }
+.tut-compass { width: 9rem; height: 9rem; }

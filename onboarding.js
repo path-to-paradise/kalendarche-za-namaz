@@ -44,64 +44,45 @@
     }
     document.addEventListener('DOMContentLoaded', run);
 
-    // Builds a multi-step tutorial modal.
-    // cfg: { id, order, version, texts:{bg,en}, steps:[function(el, L, api)], openReal(), replayId }
-    // Each step function fills `el`; it may call api.lock() / api.unlock() to
-    // hold back the Next button until the person has tried something.
+    // A tutorial is ONE short card: a title, one sentence, an optional "try it" toy,
+    // and two buttons. It can always be skipped (Skip button or the X).
+    // cfg: { id, order, version, texts:{bg,en}, render(el, L), openReal(), replayId,
+    //        seenKey, eventBase, track }
+    // texts.<lang> needs: skip, primary (+ whatever render() uses).
     function createTutorial(cfg) {
-        var SEEN_KEY = 'tutorial-' + cfg.id + '-seen';
-        var modal, stepEls, dots, backBtn, skipBtn, nextBtn, index = 0, locked = [], L;
+        var SEEN_KEY = cfg.seenKey || 'tutorial-' + cfg.id + '-seen';
+        var eventBase = cfg.eventBase || cfg.id + '_tutorial';
+        var modal, body, closeBtn, skipBtn, primaryBtn, L;
 
         function build() {
             modal = h('div', 'modal');
             modal.id = cfg.id + '-tutorial-modal';
             modal.hidden = true;
             var card = h('div', 'modal__card tutorial-card');
-            stepEls = cfg.steps.map(function () {
-                var s = h('div', 'tutorial-step');
-                card.appendChild(s);
-                return s;
-            });
-            var dotsBox = h('div', 'whatsnew-dots tutorial-dots');
-            dots = cfg.steps.map(function () { var d = h('span'); dotsBox.appendChild(d); return d; });
-            card.appendChild(dotsBox);
+            closeBtn = h('button', 'modal__close', '\u00D7');
+            closeBtn.type = 'button';
+            body = h('div', 'tutorial-step');
             var actions = h('div', 'whatsnew-actions');
-            backBtn = h('button', 'tasbih-reset'); backBtn.type = 'button';
-            skipBtn = h('button', 'tasbih-reset'); skipBtn.type = 'button';
-            nextBtn = h('button', 'tasbih-reset tasbih-reset--primary'); nextBtn.type = 'button';
-            actions.appendChild(backBtn); actions.appendChild(skipBtn); actions.appendChild(nextBtn);
+            skipBtn = h('button', 'tasbih-reset');
+            skipBtn.type = 'button';
+            primaryBtn = h('button', 'tasbih-reset tasbih-reset--primary');
+            primaryBtn.type = 'button';
+            actions.appendChild(skipBtn);
+            actions.appendChild(primaryBtn);
+            card.appendChild(closeBtn);
+            card.appendChild(body);
             card.appendChild(actions);
             modal.appendChild(card);
             (document.querySelector('.app-shell') || document.body).appendChild(modal);
 
-            backBtn.addEventListener('click', function () { if (index > 0) show(index - 1); });
+            closeBtn.addEventListener('click', function () { finish('skip', false); });
             skipBtn.addEventListener('click', function () { finish('skip', false); });
-            nextBtn.addEventListener('click', function () {
-                if (index >= stepEls.length - 1) finish('done', true); else show(index + 1);
-            });
-        }
-
-        function apiFor(i) {
-            return {
-                lock: function () { locked[i] = true; if (index === i) nextBtn.disabled = true; },
-                unlock: function () { locked[i] = false; if (index === i) nextBtn.disabled = false; }
-            };
-        }
-
-        function show(i) {
-            index = i;
-            var last = i === stepEls.length - 1;
-            stepEls.forEach(function (s, n) { s.hidden = n !== i; });
-            dots.forEach(function (d, n) { d.classList.toggle('is-active', n === i); });
-            backBtn.hidden = i === 0;
-            skipBtn.hidden = last;
-            nextBtn.textContent = last ? L.open : L.next;
-            nextBtn.disabled = !!locked[i];
+            primaryBtn.addEventListener('click', function () { finish('done', true); });
         }
 
         function finish(kind, openReal) {
             try { localStorage.setItem(SEEN_KEY, cfg.version); } catch (e) {}
-            track(cfg.id + '_tutorial_' + kind, 'v' + cfg.version);
+            if (cfg.track !== false) track(eventBase + '_' + kind, 'v' + cfg.version);
             modal.hidden = true;
             if (openReal && cfg.openReal) cfg.openReal();
         }
@@ -109,14 +90,11 @@
         function open() {
             if (!modal) build();
             L = cfg.texts[lang()];
-            backBtn.textContent = L.back;
+            body.textContent = '';
+            cfg.render(body, L);
             skipBtn.textContent = L.skip;
-            locked = [];
-            stepEls.forEach(function (el, i) {
-                el.textContent = '';
-                cfg.steps[i](el, L, apiFor(i));
-            });
-            show(0);
+            primaryBtn.textContent = L.primary;
+            closeBtn.setAttribute('aria-label', L.skip);
             modal.hidden = false;
         }
 

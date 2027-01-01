@@ -18,6 +18,7 @@ const APP_SHELL_PATHS = [
     '/love-popup.js',
     '/onboarding.js',
     '/tasbih.js',
+    '/welcome-tutorial.js',
     '/qibla.js',
     '/islamic.js',
     '/tutorial.js',

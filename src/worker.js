@@ -162,24 +162,40 @@ export default {
             return Response.json({ ok: true });
         }
 
+        // Admin login, logout and access settings (email/password, public or private).
+        if (url.pathname.startsWith('/api/admin/')) return handleAdminApi(request, env, url);
+
         if (url.pathname === '/admin' || url.pathname === '/api/answers') {
-            // ADMIN_PUBLIC="true" (wrangler.jsonc vars) makes ONLY the /admin page open; the JSON API stays locked.
-            const open = env.ADMIN_PUBLIC === 'true' && url.pathname === '/admin';
-            if (!open && !(await isAdmin(request, env))) {
+            const cfg = await getConfig(env);
+            const authed = await isAuthed(request, env, cfg);
+            const isPublic = effectivePublic(env, cfg);
+            const htmlHeaders = {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Cache-Control': 'no-store',
+                'X-Robots-Tag': 'noindex'
+            };
+            // The JSON API is always locked; only the /admin page can be made public.
+            if (url.pathname === '/api/answers' && !authed) {
                 return new Response('Authentication required', {
                     status: 401,
                     headers: { 'WWW-Authenticate': 'Basic realm="Admin", charset="UTF-8"' }
                 });
             }
+            if (url.pathname === '/admin' && !authed && (!isPublic || url.searchParams.get('login') === '1')) {
+                return new Response(LOGIN_HTML, { headers: htmlHeaders });
+            }
             const [answers, visits] = await Promise.all([loadAnswers(env), loadVisits(env)]);
             if (url.pathname === '/api/answers') return Response.json({ answers, visits });
-            return new Response(renderAdmin(answers, visits), {
-                headers: {
-                    'Content-Type': 'text/html; charset=utf-8',
-                    'Cache-Control': 'no-store',
-                    'X-Robots-Tag': 'noindex'
-                }
-            });
+            const hasCreds = hasCredentials(env, cfg);
+            const auth = {
+                loggedIn: authed,
+                public: isPublic,
+                email: cfg.email || '',
+                hasCredentials: hasCreds,
+                canConfigure: authed || !hasCreds,
+                recoveryLogin: !!(env.ADMIN_USER && env.ADMIN_PASSWORD)
+            };
+            return new Response(renderAdmin(answers, visits, auth), { headers: htmlHeaders });
         }
 
         return env.ASSETS.fetch(request);
@@ -201,23 +217,216 @@ async function safeEqual(a, b) {
     return diff === 0;
 }
 
-async function isAdmin(request, env) {
-    if (!env.ADMIN_USER || !env.ADMIN_PASSWORD) return false;
+// ---- Admin access -------------------------------------------------------
+// Login credentials can come from two places:
+//  * Cloudflare secrets ADMIN_USER / ADMIN_PASSWORD (always valid, use them to recover), and
+//  * an email + password saved from the admin panel itself (KV key config:admin, password
+//    stored only as a salted PBKDF2 hash).
+// The panel can also be public (anyone with the link may view it) or private (login needed).
+// Changing any of these settings always needs a real login, never just the public page.
+const CONFIG_KEY = 'config:admin';
+const SESSION_PREFIX = 'session:';
+const RL_PREFIX = 'rl:';
+const SESSION_TTL = 7 * 24 * 60 * 60;
+const PBKDF2_ITER = 100000;
+const MAX_LOGIN_FAILS = 8;
+
+const toHex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('');
+const fromHex = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16));
+
+async function hashPassword(password, saltHex, iter) {
+    const salt = saltHex ? fromHex(saltHex) : crypto.getRandomValues(new Uint8Array(16));
+    const iterations = iter || PBKDF2_ITER;
+    const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256);
+    return { salt: toHex(salt), hash: toHex(new Uint8Array(bits)), iter: iterations };
+}
+
+async function getConfig(env) {
+    try {
+        return JSON.parse((await env.ANSWERS.get(CONFIG_KEY)) || 'null') || {};
+    } catch (e) {
+        return {};
+    }
+}
+const hasCredentials = (env, cfg) => !!((env.ADMIN_USER && env.ADMIN_PASSWORD) || cfg.hash);
+const effectivePublic = (env, cfg) => (typeof cfg.public === 'boolean' ? cfg.public : env.ADMIN_PUBLIC === 'true');
+
+async function verifyCredentials(env, cfg, email, password) {
+    let ok = false;
+    if (env.ADMIN_USER && env.ADMIN_PASSWORD) {
+        const u = await safeEqual(email, env.ADMIN_USER);
+        const p = await safeEqual(password, env.ADMIN_PASSWORD);
+        if (u && p) ok = true;
+    }
+    if (cfg.hash && cfg.email) {
+        const e = await safeEqual(email.trim().toLowerCase(), cfg.email);
+        const h = await hashPassword(password, cfg.salt, cfg.iter);
+        const p = await safeEqual(h.hash, cfg.hash);
+        if (e && p) ok = true;
+    }
+    return ok;
+}
+
+// Used to confirm a password change: the current password of any valid login.
+async function passwordMatchesAny(env, cfg, password) {
+    let ok = false;
+    if (env.ADMIN_PASSWORD && (await safeEqual(password, env.ADMIN_PASSWORD))) ok = true;
+    if (cfg.hash) {
+        const h = await hashPassword(password, cfg.salt, cfg.iter);
+        if (await safeEqual(h.hash, cfg.hash)) ok = true;
+    }
+    return ok;
+}
+
+function cookieValue(request, name) {
+    for (const part of (request.headers.get('Cookie') || '').split(';')) {
+        const i = part.indexOf('=');
+        if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+    }
+    return '';
+}
+
+async function sessionKey(token) {
+    return SESSION_PREFIX + toHex(await sha256(token));
+}
+async function hasSession(request, env) {
+    const token = cookieValue(request, 'admin_session');
+    if (!/^[0-9a-f]{64}$/.test(token)) return false;
+    return !!(await env.ANSWERS.get(await sessionKey(token)));
+}
+async function createSession(env, email) {
+    const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    await env.ANSWERS.put(await sessionKey(token), JSON.stringify({ email, created: Date.now() }), {
+        expirationTtl: SESSION_TTL
+    });
+    return token;
+}
+const sessionCookie = (token, maxAge) =>
+    'admin_session=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + maxAge;
+
+async function clearAllSessions(env) {
+    let cursor;
+    do {
+        const page = await env.ANSWERS.list({ prefix: SESSION_PREFIX, cursor });
+        for (const k of page.keys) await env.ANSWERS.delete(k.name);
+        cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+}
+
+// HTTP Basic (handy for scripts calling /api/answers) with either kind of credentials.
+async function basicAuthOk(request, env, cfg) {
     const header = request.headers.get('Authorization') || '';
     if (!header.startsWith('Basic ')) return false;
     let decoded;
     try {
-        decoded = new TextDecoder().decode(
-            Uint8Array.from(atob(header.slice(6)), (c) => c.charCodeAt(0))
-        );
+        decoded = new TextDecoder().decode(Uint8Array.from(atob(header.slice(6)), (c) => c.charCodeAt(0)));
     } catch (e) {
         return false;
     }
     const i = decoded.indexOf(':');
     if (i < 0) return false;
-    const userOk = await safeEqual(decoded.slice(0, i), env.ADMIN_USER);
-    const passOk = await safeEqual(decoded.slice(i + 1), env.ADMIN_PASSWORD);
-    return userOk && passOk;
+    return verifyCredentials(env, cfg, decoded.slice(0, i), decoded.slice(i + 1));
+}
+async function isAuthed(request, env, cfg) {
+    if (await hasSession(request, env)) return true;
+    return basicAuthOk(request, env, cfg);
+}
+
+const jsonRes = (data, status, headers) =>
+    new Response(JSON.stringify(data), {
+        status: status || 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(headers || {}) }
+    });
+
+async function handleAdminApi(request, env, url) {
+    if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
+    const origin = request.headers.get('Origin');
+    if (origin) {
+        let same = false;
+        try { same = new URL(origin).host === url.host; } catch (e) {}
+        if (!same) return jsonRes({ error: 'Forbidden' }, 403);
+    }
+    let b;
+    try {
+        b = await request.json();
+    } catch (e) {
+        return jsonRes({ error: 'Bad request' }, 400);
+    }
+    if (!b || typeof b !== 'object') return jsonRes({ error: 'Bad request' }, 400);
+    const cfg = await getConfig(env);
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const rlKey = RL_PREFIX + ip;
+
+    if (url.pathname === '/api/admin/login') {
+        const fails = parseInt((await env.ANSWERS.get(rlKey)) || '0', 10) || 0;
+        if (fails >= MAX_LOGIN_FAILS) return jsonRes({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
+        const email = String(b.email || '').slice(0, 200);
+        const password = String(b.password || '').slice(0, 200);
+        if (!(await verifyCredentials(env, cfg, email, password))) {
+            await env.ANSWERS.put(rlKey, String(fails + 1), { expirationTtl: 900 });
+            return jsonRes({ error: 'Wrong email or password' }, 401);
+        }
+        await env.ANSWERS.delete(rlKey);
+        const token = await createSession(env, email);
+        return jsonRes({ ok: true }, 200, { 'Set-Cookie': sessionCookie(token, SESSION_TTL) });
+    }
+
+    if (url.pathname === '/api/admin/logout') {
+        const token = cookieValue(request, 'admin_session');
+        if (/^[0-9a-f]{64}$/.test(token)) await env.ANSWERS.delete(await sessionKey(token));
+        return jsonRes({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+    }
+
+    if (url.pathname === '/api/admin/settings') {
+        const creds = hasCredentials(env, cfg);
+        const authed = await isAuthed(request, env, cfg);
+        // Once a login exists, only a logged-in admin may change anything (also when the page is public).
+        if (creds && !authed) return jsonRes({ error: 'Log in first' }, 401);
+
+        const next = { ...cfg };
+        let credsChanged = false;
+        if (typeof b.public === 'boolean') next.public = b.public;
+
+        if (b.email !== undefined || b.newPassword) {
+            const email = String(b.email || '').trim().toLowerCase();
+            const pw = String(b.newPassword || '');
+            if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return jsonRes({ error: 'Enter a valid email address' }, 400);
+            }
+            if (pw && (pw.length < 8 || pw.length > 200)) {
+                return jsonRes({ error: 'The password must be at least 8 characters' }, 400);
+            }
+            if (!pw && !cfg.hash) return jsonRes({ error: 'Choose a password (at least 8 characters)' }, 400);
+            if (creds) {
+                const fails = parseInt((await env.ANSWERS.get(rlKey)) || '0', 10) || 0;
+                if (fails >= MAX_LOGIN_FAILS) return jsonRes({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
+                if (!(await passwordMatchesAny(env, cfg, String(b.currentPassword || '').slice(0, 200)))) {
+                    await env.ANSWERS.put(rlKey, String(fails + 1), { expirationTtl: 900 });
+                    return jsonRes({ error: 'The current password is wrong' }, 403);
+                }
+            }
+            next.email = email;
+            if (pw) Object.assign(next, await hashPassword(pw));
+            credsChanged = true;
+        }
+
+        if (next.public === false && !hasCredentials(env, next)) {
+            return jsonRes({ error: 'Set an email and password before making the panel private' }, 400);
+        }
+        next.updatedAt = new Date().toISOString();
+        await env.ANSWERS.put(CONFIG_KEY, JSON.stringify(next));
+
+        let headers;
+        if (credsChanged) {
+            // A new password signs everyone else out; the person who changed it stays logged in.
+            await clearAllSessions(env);
+            headers = { 'Set-Cookie': sessionCookie(await createSession(env, next.email), SESSION_TTL) };
+        }
+        return jsonRes({ ok: true, public: effectivePublic(env, next), email: next.email || '' }, 200, headers);
+    }
+
+    return jsonRes({ error: 'Not found' }, 404);
 }
 
 async function loadAnswers(env) {
@@ -226,7 +435,7 @@ async function loadAnswers(env) {
     do {
         const page = await env.ANSWERS.list({ cursor });
         for (const k of page.keys) {
-            if (k.name.startsWith(VISIT_PREFIX)) continue;
+            if (!/^\d{4}-\d{2}-\d{2}T/.test(k.name)) continue; // answers only (skip visit:, config:, session:, rl:)
             out.push(JSON.parse(await env.ANSWERS.get(k.name)));
         }
         cursor = page.list_complete ? undefined : page.cursor;
@@ -246,9 +455,10 @@ async function loadVisits(env) {
 }
 
 // Data is embedded as JSON and rendered client-side with textContent (no HTML injection).
-function renderAdmin(answers, visits) {
+function renderAdmin(answers, visits, auth) {
     const data = JSON.stringify({ answers, visits }).replace(/</g, '\\u003c');
-    return ADMIN_HTML.replace('__DATA__', () => data);
+    const authJson = JSON.stringify(auth).replace(/</g, '\\u003c');
+    return ADMIN_HTML.replace('__DATA__', () => data).replace('__AUTH__', () => authJson);
 }
 
 const ADMIN_HTML = String.raw`<!DOCTYPE html>
@@ -312,6 +522,19 @@ tr:hover td{background:var(--alt)}
 .psize{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.4em .8em;font:inherit;font-size:.85rem}
 .count{margin:.6rem .2rem;color:var(--muted);font-size:.85rem}
 /* People: every field is shown as a labelled card (same as on mobile), laid out in a grid on wide screens. */
+/* Access (login / public) settings */
+.access{padding:1rem 1.2rem;margin-bottom:1rem}
+.access h2{margin:0 0 .6rem;font-size:1.05rem}
+.acc-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.4rem 0}
+.acc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;margin-top:.6rem}
+.acc-form label{display:block;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.2rem}
+.acc-form input{width:100%;padding:.6em .9em;border:1px solid var(--border);border-radius:.7rem;background:var(--surface);color:var(--text);font:inherit}
+.acc-form input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(46,139,87,.2)}
+.abtn{border:0;border-radius:999px;padding:.55em 1.2em;font-weight:700;font-size:.85rem;background:var(--primary);color:#fff}
+.abtn.alt{background:var(--alt);color:var(--text);border:1px solid var(--border)}
+.abtn:disabled{opacity:.5;cursor:default}
+.amsg{font-size:.88rem;margin-top:.5rem}.amsg.err{color:var(--yes)}.amsg.ok{color:var(--primary);font-weight:700}
+.awarn{background:var(--yes-bg);color:var(--yes);border-radius:.7rem;padding:.6rem .8rem;font-size:.88rem;margin:.4rem 0}
 .people thead{display:none}
 .people,.people tbody{display:block;width:100%}
 .people tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.7rem 1.4rem;padding:1rem 1.1rem;border-top:1px solid var(--border)}
@@ -342,6 +565,7 @@ tr:hover td{background:var(--alt)}
  <div class="actions"><button class="btn" id="refresh">Refresh</button><button class="btn" id="csv">Export CSV</button></div>
 </div></header>
 <main>
+ <div class="card access" id="access"></div>
  <div class="stats" id="stats"></div>
  <div class="bargroup" title="Share of Yes answers"><i id="bar"></i></div>
  <div class="tools">
@@ -357,7 +581,7 @@ tr:hover td{background:var(--alt)}
  <div class="count" id="count"></div>
 </main>
 <script>
-var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits;
+var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits; var AUTH = __AUTH__;
 var state = {filter:'all', q:'', sort:'receivedAt', dir:-1, page:1, size:10, ppage:1, psize:10};
 // Returns the slice for the current page and draws the pager controls into box.
 function paginate(all, pk, sk, box, redraw){
@@ -555,5 +779,84 @@ $('csv').onclick=function(){var rows=[['Time (UTC)','Name','Answer','IP','Countr
  var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v); if(/^[=+\-@]/.test(v))v="'"+v; return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
  var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download='answers.csv'; a.click()};
 window.matchMedia('(max-width:700px)').addEventListener('change',renderRows);
+
+/* ---- Access settings: login email/password and public or private ---- */
+function apost(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ .then(function(r){return r.json().catch(function(){return {}}).then(function(j){j.httpStatus=r.status;return j})})}
+function field(id,label,type,ph){var w=el('div'),l=el('label','',label),i=el('input'); i.id=id; i.type=type; i.placeholder=ph||''; i.autocomplete=type==='password'?'new-password':'off'; w.appendChild(l); w.appendChild(i); return w}
+function renderAccess(){
+ var box=$('access'); box.textContent='';
+ box.appendChild(el('h2','','Admin access'));
+ var st=el('div','acc-row');
+ st.appendChild(el('span','badge '+(AUTH.public?'b-no':'b-pwa'),AUTH.public?'Public \u2013 anyone with the link can view':'Private \u2013 login required'));
+ if(AUTH.loggedIn) st.appendChild(el('span','muted','Logged in'+(AUTH.email?' as '+AUTH.email:'')));
+ box.appendChild(st);
+ if(!AUTH.canConfigure){
+  box.appendChild(el('p','muted','Log in to change the admin email, password or visibility.'));
+  var a=el('a','abtn','Log in'); a.href='/admin?login=1'; a.style.display='inline-block'; a.style.textDecoration='none'; box.appendChild(a); return}
+ if(!AUTH.hasCredentials) box.appendChild(el('div','awarn','No login is set yet. Anyone who opens this page can set one, so choose an email and password now.'));
+ var msg=el('div','amsg');
+ var row=el('div','acc-row');
+ var pub=el('button','abtn alt',AUTH.public?'Make private (require login)':'Make public (no login)');
+ pub.onclick=function(){pub.disabled=true; apost('/api/admin/settings',{public:!AUTH.public}).then(function(j){
+   if(j.ok){AUTH.public=j.public; renderAccess()} else {pub.disabled=false; msg.className='amsg err'; msg.textContent=j.error||'Could not save'}})};
+ row.appendChild(pub);
+ if(AUTH.loggedIn){var out=el('button','abtn alt','Log out'); out.onclick=function(){apost('/api/admin/logout',{}).then(function(){location.href='/admin?login=1'})}; row.appendChild(out)}
+ box.appendChild(row);
+ box.appendChild(el('div','sec-sub muted',AUTH.hasCredentials?'Change the login':'Create a login'));
+ var form=el('div','acc-form');
+ form.appendChild(field('a-email','Email','email',AUTH.email||'you@example.com'));
+ form.appendChild(field('a-new',AUTH.hasCredentials?'New password (leave empty to keep)':'Password (min 8 characters)','password'));
+ if(AUTH.hasCredentials) form.appendChild(field('a-cur','Current password','password'));
+ box.appendChild(form);
+ var save=el('button','abtn',AUTH.hasCredentials?'Save login':'Create login'); save.style.marginTop='.7rem';
+ save.onclick=function(){save.disabled=true; msg.className='amsg'; msg.textContent='Saving...';
+  apost('/api/admin/settings',{email:$('a-email').value,newPassword:$('a-new').value,currentPassword:$('a-cur')?$('a-cur').value:''}).then(function(j){
+   save.disabled=false;
+   if(j.ok){AUTH.hasCredentials=true; AUTH.loggedIn=true; AUTH.email=j.email; AUTH.public=j.public; renderAccess(); var m=$('access').querySelector('.amsg'); if(m){m.className='amsg ok'; m.textContent='Saved. You are logged in.'}}
+   else {msg.className='amsg err'; msg.textContent=j.error||'Could not save'}})};
+ box.appendChild(save); box.appendChild(msg);
+ if(AUTH.recoveryLogin) box.appendChild(el('p','muted','The Cloudflare secrets ADMIN_USER / ADMIN_PASSWORD also work as a recovery login.'));
+}
+renderAccess();
 render();
+</script></body></html>`;
+
+// Shown instead of the panel when a login is required.
+const LOGIN_HTML = String.raw`<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Admin login</title>
+<style>
+:root{--primary:#2e8b57;--bg:#f2f4f3;--surface:#fff;--text:#1a1f1c;--muted:#6b7280;--border:#e3e7e3;--err:#e11d48}
+@media (prefers-color-scheme:dark){:root{--bg:#0c100e;--surface:#161e1a;--text:#f2f5f2;--muted:#94a49d;--border:#313d37;--err:#fb7195}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font:15px/1.45 'Helvetica Neue',Helvetica,Arial,sans-serif;padding:1rem}
+form{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:1.6rem;box-shadow:0 8px 24px rgba(15,40,25,.12)}
+h1{margin:0 0 1rem;font-size:1.3rem;color:var(--primary)}
+label{display:block;color:var(--muted);font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:.8rem 0 .25rem}
+input{width:100%;padding:.7em .9em;border:1px solid var(--border);border-radius:.7rem;background:var(--surface);color:var(--text);font:inherit}
+input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(46,139,87,.2)}
+button{width:100%;margin-top:1.2rem;border:0;border-radius:999px;padding:.75em;background:var(--primary);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5}
+#err{color:var(--err);font-size:.88rem;margin-top:.8rem;min-height:1.2em}
+</style></head>
+<body>
+<form id="f">
+ <h1>Admin login</h1>
+ <label for="e">Email</label><input id="e" type="text" autocomplete="username" required>
+ <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
+ <button id="b" type="submit">Log in</button>
+ <div id="err"></div>
+</form>
+<script>
+document.getElementById('f').onsubmit=function(ev){ev.preventDefault();
+ var b=document.getElementById('b'),err=document.getElementById('err'); b.disabled=true; err.textContent='';
+ fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('e').value,password:document.getElementById('p').value})})
+ .then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+  if(j.ok){location.href='/admin'} else {b.disabled=false; err.textContent=j.error||'Login failed'}})})
+ .catch(function(){b.disabled=false; err.textContent='Network error'})};
 </script></body></html>`;

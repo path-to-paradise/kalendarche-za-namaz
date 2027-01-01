@@ -2,14 +2,11 @@
     'use strict';
 
     var COUNT_KEY = 'tasbih-count';
-    var SEEN_KEY = 'whatsnew-v3-seen';
-
     var page = document.getElementById('tasbih-modal');
     var openBtn = document.getElementById('tasbih-button');
     var dot = document.getElementById('tasbih-dot');
     var countEl = document.getElementById('tasbih-count');
     var resetBtn = document.getElementById('tasbih-reset');
-    var news = document.getElementById('whatsnew-modal');
     if (!page || !openBtn || !dot || !countEl || !resetBtn) return;
 
     var count = parseInt(localStorage.getItem(COUNT_KEY), 10) || 0;
@@ -65,40 +62,4 @@
     });
     document.addEventListener('visibilitychange', function () { if (document.hidden) flushTaps(); });
     render();
-
-    // One-time multi-step welcome introducing the new features.
-    if (!news) return;
-    var slides = news.querySelectorAll('.whatsnew-slide');
-    var dots = news.querySelectorAll('.whatsnew-dots span');
-    var nextBtn = document.getElementById('whatsnew-next');
-    var skipBtn = document.getElementById('whatsnew-skip');
-    var index = 0;
-
-    function markSeen() { try { localStorage.setItem(SEEN_KEY, '1'); } catch (e) {} }
-    function finish() { markSeen(); news.hidden = true; }
-    function show(i) {
-        index = i;
-        slides.forEach(function (s, n) { s.hidden = n !== i; });
-        dots.forEach(function (d, n) { d.classList.toggle('is-active', n === i); });
-        var last = i === slides.length - 1;
-        var str = typeof getStrings === 'function' ? getStrings() : {};
-        nextBtn.textContent = last ? (str.wnDone || 'OK') : (str.wnNext || 'Next');
-        skipBtn.hidden = last;
-    }
-    nextBtn.addEventListener('click', function () {
-        if (index >= slides.length - 1) finish(); else show(index + 1);
-    });
-    skipBtn.addEventListener('click', finish);
-    news.querySelector('.modal__close').addEventListener('click', finish);
-
-    // Shown by the onboarding scheduler (onboarding.js): one screen per app open.
-    if (window.Onboarding) {
-        Onboarding.register({
-            order: 1,
-            isDone: function () {
-                try { return localStorage.getItem(SEEN_KEY) === '1'; } catch (e) { return true; }
-            },
-            start: function () { show(0); news.hidden = false; }
-        });
-    }
 })();

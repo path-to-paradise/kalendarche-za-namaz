@@ -8,7 +8,8 @@
         "binding": "ASSETS",
         "run_worker_first": ["/api/*", "/admin"]
     },
-    // TEMPORARY: "true" makes /admin public. Set to "false" to require login again.
+    // Starting value only: whether /admin is public. The admin panel itself can change this (and set an
+    // email + password) once it is saved there. Secrets ADMIN_USER / ADMIN_PASSWORD work as a recovery login.
     "vars": { "ADMIN_PUBLIC": "true" },
     "kv_namespaces": [
         { "binding": "ANSWERS", "id": "a3249b5730cd4c98b5cb69d47d254bb7" }

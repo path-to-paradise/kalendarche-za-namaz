@@ -1,63 +1,51 @@
 (function () {
     'use strict';
+    if (!window.Onboarding) return;
+    var h = Onboarding.h;
 
-    var SEEN_KEY = 'tutorial-prayed-seen';
-    // Bump this number to show the tutorial again to EVERYONE, as if nobody had
-    // finished it (devices store the version they completed).
-    var TUTORIAL_VERSION = '2';
-    var modal = document.getElementById('tutorial-modal');
-    var check = document.getElementById('tutorial-check');
-    var skip = document.getElementById('tutorial-skip');
-    var done = document.getElementById('tutorial-done');
-    var replay = document.getElementById('tutorial-replay');
-    if (!modal || !check) return;
+    var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
-    var step1 = modal.querySelector('[data-step="1"]');
-    var step2 = modal.querySelector('[data-step="2"]');
+    var texts = {
+        bg: {
+            title: 'Отбелязвай молитвите', text: 'Докосни кръгчето, когато изпълниш молитва. Опитай тук:',
+            demo: 'Сабах', praise: 'Браво! 🎉 Така се отбелязва.',
+            skip: 'Пропусни', primary: 'Разбрах'
+        },
+        en: {
+            title: 'Mark your prayers', text: 'Tap the circle when you have prayed. Try it here:',
+            demo: 'Fajr', praise: 'Well done! 🎉 That is how it works.',
+            skip: 'Skip', primary: 'Got it'
+        }
+    };
 
-    function markSeen(type) {
-        try { localStorage.setItem(SEEN_KEY, TUTORIAL_VERSION); } catch (e) {}
-        // Logged for the admin panel: finished (tapped Done) or skipped.
-        document.dispatchEvent(new CustomEvent('app-track', { detail: { type: type, detail: 'v' + TUTORIAL_VERSION } }));
-    }
-    function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-
-    function open() {
-        check.classList.remove('is-done');
-        step1.hidden = false;
-        step2.hidden = true;
-        modal.hidden = false;
-    }
-    function close(type) {
-        markSeen(type);
-        modal.hidden = true;
-    }
-
-    // This is a practice circle only: it never touches the real prayer marks.
-    check.addEventListener('click', function () {
-        if (step2.hidden) {
-            check.classList.add('is-done');
-            if (navigator.vibrate) navigator.vibrate(20);
-            setTimeout(function () { step1.hidden = true; step2.hidden = false; }, 700);
+    // Event names and the saved flag keep their original names so the admin panel stays in sync.
+    // Bump `version` to show this tutorial again to everyone.
+    Onboarding.createTutorial({
+        id: 'check', order: 2, version: '2', texts: texts, replayId: 'tutorial-replay',
+        seenKey: 'tutorial-prayed-seen', eventBase: 'tutorial',
+        render: function (el, L) {
+            el.appendChild(h('div', 'whatsnew-emoji', '\u2705'));
+            el.appendChild(h('h3', '', L.title));
+            el.appendChild(h('p', '', L.text));
+            // Practice only: this never touches the real prayer marks.
+            var row = h('div', 'prayer tutorial-demo');
+            var name = h('span', 'name');
+            var btn = h('button', 'tut-check');
+            btn.type = 'button';
+            btn.innerHTML = CHECK;
+            name.appendChild(btn);
+            name.appendChild(h('span', '', L.demo));
+            row.appendChild(name);
+            row.appendChild(h('span', 'time', '05:12'));
+            el.appendChild(row);
+            var praise = h('p', 'tutorial-praise', L.praise);
+            praise.hidden = true;
+            el.appendChild(praise);
+            btn.addEventListener('click', function () {
+                var done = btn.classList.toggle('is-done');
+                praise.hidden = !done;
+                if (done && navigator.vibrate) navigator.vibrate(20);
+            });
         }
     });
-    skip.addEventListener('click', function () { close('tutorial_skip'); });
-    done.addEventListener('click', function () { close('tutorial_done'); });
-
-    if (replay) {
-        replay.addEventListener('click', function () {
-            var settings = document.getElementById('settings-modal');
-            if (settings) settings.hidden = true;
-            open();
-        });
-    }
-
-    // Shown by the onboarding scheduler (onboarding.js): one screen per app open.
-    if (window.Onboarding) {
-        Onboarding.register({
-            order: 2,
-            isDone: function () { return get(SEEN_KEY) === TUTORIAL_VERSION; },
-            start: open
-        });
-    }
 })();

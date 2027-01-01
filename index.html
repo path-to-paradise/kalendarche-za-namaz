@@ -406,63 +406,6 @@
                     <p id="qibla-error" class="tasbih-hint" hidden></p>
                 </div>
             </div>
-            <div id="tutorial-modal" class="modal" hidden>
-                <div class="modal__card tutorial-card">
-                    <div class="tutorial-step" data-step="1">
-                        <h3 data-i18n="tutTitle">Как да отбелязваш изпълнен намаз</h3>
-                        <p data-i18n="tutText1">До всеки от петте задължителни намаза има кръгче. Опитай сега – докосни кръгчето в примера:</p>
-                        <div class="prayer tutorial-demo">
-                            <span class="name">
-                                <button id="tutorial-check" class="tut-check" type="button" aria-label="Demo">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-                                </button>
-                                <span data-i18n="tutDemoName">Сабах</span>
-                            </span>
-                            <span class="time">05:12</span>
-                        </div>
-                        <p class="tutorial-arrow" data-i18n="tutTap">👆 Докосни кръгчето</p>
-                        <button id="tutorial-skip" class="tasbih-reset" type="button" data-i18n="tutSkip">Пропусни</button>
-                    </div>
-                    <div class="tutorial-step" data-step="2" hidden>
-                        <div class="whatsnew-emoji">&#127881;</div>
-                        <h3 data-i18n="tutGoodTitle">Браво!</h3>
-                        <p data-i18n="tutText2">Така отбелязваш, че си изпълнил намаза. Докосни отново кръгчето, за да го премахнеш. Отметките се пазят за всеки ден.</p>
-                        <button id="tutorial-done" class="tasbih-reset tasbih-reset--primary" type="button" data-i18n="tutDone">Готово</button>
-                    </div>
-                </div>
-            </div>
-            <div id="whatsnew-modal" class="modal" hidden>
-                <div class="modal__card whatsnew-card">
-                    <button class="modal__close" type="button" data-i18n-aria="closeAriaLabel" aria-label="Затвори">&times;</button>
-                    <div class="whatsnew-slides">
-                        <section class="whatsnew-slide">
-                            <div class="whatsnew-emoji">&#128331;</div>
-                            <h3 data-i18n="wn1Title">Добре дошли!</h3>
-                            <p data-i18n="wn1Text">Приложението се обнови с нови неща. Ще ти покажем накратко какво ново има.</p>
-                        </section>
-                        <section class="whatsnew-slide" hidden>
-                            <div class="whatsnew-emoji">&#128255;</div>
-                            <h3 data-i18n="wn2Title">Нов Тесбих</h3>
-                            <p data-i18n="wn2Text">Иконата с мъниста е под избора на град. Отваря се цяла страница с голям кръг – всяко докосване добавя към броя, а „Нулиране“ го връща на 0. Броят се запазва.</p>
-                        </section>
-                        <section class="whatsnew-slide" hidden>
-                            <div class="whatsnew-emoji">&#128197;</div>
-                            <h3 data-i18n="wn5Title">Ислямски календар и Кибла</h3>
-                            <p data-i18n="wn5Text">Иконата с календар показва Байрамите, Рамазан, Мевлид, Белите дни и други специални дни – и какво да правиш в тях. Иконата с компас показва посоката към Кааба.</p>
-                        </section>
-                        <section class="whatsnew-slide" hidden>
-                            <div class="whatsnew-emoji">&#127912;</div>
-                            <h3 data-i18n="wn3Title">Твоят стил</h3>
-                            <p data-i18n="wn3Text">Докосни кръгчето до молитва, за да я отбележиш като изпълнена. От иконата със зъбно колело избираш тема, цвят, език и име.</p>
-                        </section>
-                    </div>
-                    <div class="whatsnew-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-                    <div class="whatsnew-actions">
-                        <button id="whatsnew-skip" class="tasbih-reset" type="button" data-i18n="wnSkip">Пропусни</button>
-                        <button id="whatsnew-next" class="tasbih-reset tasbih-reset--primary" type="button" data-i18n="wnNext">Напред</button>
-                    </div>
-                </div>
-            </div>
             <div id="settings-modal" class="tasbih-page settings-page" hidden>
                 <div class="tasbih-page__bar">
                     <button class="tasbih-back" type="button" data-i18n-aria="tasbihBack" aria-label="Към календара"><span aria-hidden="true">&#8592;</span> <span data-i18n="tasbihBack">Към календара</span></button>
@@ -723,6 +666,7 @@
         <script src="./app.js"></script>
         <script src="./onboarding.js"></script>
         <script src="./tasbih.js"></script>
+        <script src="./welcome-tutorial.js"></script>
         <script src="./qibla.js"></script>
         <script src="./islamic.js"></script>
         <script src="./tutorial.js"></script>
