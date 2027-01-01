@@ -1571,3 +1571,43 @@ main#content {
 }
 .day-card--eid .date { color: #be185d; }
 :root[data-theme='dark'] .day-card--eid .date { color: #ff9cc5; }
+
+/* Islamic calendar page */
+.islamic-body-scroll { justify-content: flex-start; align-items: stretch; overflow-y: auto; text-align: left; padding-top: 1rem; }
+.islamic-today { margin: 0 0 0.75rem; text-align: center; font-weight: 700; color: var(--color-primary); }
+.islamic-month { margin: 1.25rem 0 0.5rem; font-size: 1rem; color: var(--color-muted); text-transform: none; }
+.islamic-card {
+    position: relative;
+    display: flex;
+    gap: 0.8rem;
+    align-items: flex-start;
+    margin-bottom: 0.6rem;
+    padding: 0.8rem 0.9rem;
+    border-radius: var(--radius-md, 12px);
+    background: var(--color-surface);
+    box-shadow: inset 5px 0 0 var(--accent, var(--color-primary)), var(--shadow-card, 0 1px 4px rgba(0, 0, 0, 0.12));
+}
+.islamic-card--eid { --accent: #e11d74; }
+.islamic-card--night { --accent: #6d5bd0; }
+.islamic-card--fast { --accent: #0d9488; }
+.islamic-card--ramadan { --accent: #4f3fc4; }
+.islamic-card--new,
+.islamic-card--special { --accent: #d9a520; }
+.islamic-emoji { font-size: 1.9rem; line-height: 1; }
+.islamic-body { flex: 1; min-width: 0; }
+.islamic-title { font-weight: 700; color: var(--color-text); }
+.islamic-date { font-size: 0.9rem; color: var(--color-text); margin-top: 0.15rem; }
+.islamic-hijri { font-size: 0.8rem; color: var(--accent, var(--color-primary)); font-weight: 600; }
+.islamic-desc { font-size: 0.82rem; color: var(--color-muted); margin-top: 0.3rem; }
+.islamic-badge {
+    flex: 0 0 auto;
+    padding: 0.2em 0.7em;
+    border-radius: 999px;
+    background: var(--color-surface-alt);
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.islamic-badge.is-now { background: var(--accent, var(--color-primary)); color: #fff; }
+.islamic-note { margin: 1rem 0 2rem; }

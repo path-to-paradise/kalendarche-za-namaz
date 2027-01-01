@@ -2,7 +2,7 @@
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
 const VISIT_PREFIX = 'visit:';
 const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
-const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip'];
+const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip', 'islamic_calendar_open'];
 
 const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'duha', 'tahajjud'];
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -431,9 +431,9 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
-var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial'};
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar'};
 function popupCell(v){
- var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).slice().reverse(), open=false;
+ var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).filter(function(e){return e.type==='hide_button'||e.type==='settings_off'||e.type==='settings_on'}).reverse(), open=false;
  if(v.hasPopup===false){box.appendChild(el('span','muted','n/a (iPhone only)')); return box}
  box.appendChild(el('span','badge '+(off?'b-no':'b-pwa'),off?'Off':'On'));
  var list=el('div'), tog=el('button','otoggle');
