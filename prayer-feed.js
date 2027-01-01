@@ -131,9 +131,7 @@
             var who = document.createElement('strong');
             who.textContent = it.name || S.feedAnon;
             line.appendChild(who);
-            // Friday's Dhuhr is the Jumu'ah prayer, which is "performed" rather than "prayed".
-            var isJumah = it.key === 'dhuhr' && isFriday;
-            line.appendChild(document.createTextNode(' ' + (isJumah ? S.feedRestJumah(prayerLabel(it)) : S.feedRest(prayerLabel(it)))));
+            line.appendChild(document.createTextNode(' ' + S.feedRest(prayerLabel(it))));
             var when = document.createElement('div');
             when.className = 'feed-card__time';
             when.textContent = agoText(it.t, S);
