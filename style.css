@@ -1382,3 +1382,45 @@ main#content {
     padding: 0.25em 0.7em;
     line-height: 1.25;
 }
+
+/* Friday (Jumu'ah): golden card so the special day stands out. */
+.day-card--jumah {
+    position: relative;
+    border: 2px solid #d9a520;
+    background:
+        radial-gradient(circle at 50% -10%, rgba(255, 215, 106, 0.28), transparent 55%),
+        var(--color-surface);
+    box-shadow: 0 10px 28px rgba(217, 165, 32, 0.32);
+}
+.day-card--jumah::before {
+    content: attr(data-jumah);
+    position: absolute;
+    top: -13px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.2em 1em;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #f6d365, #d9a520);
+    color: #4a3200;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(120, 80, 0, 0.35);
+}
+.day-card--jumah .prayer--jumah {
+    background:
+        radial-gradient(circle at 85% -40%, rgba(255, 255, 255, 0.45), transparent 60%),
+        linear-gradient(135deg, #f6d365, #d9a520);
+    box-shadow: 0 6px 16px rgba(217, 165, 32, 0.45);
+}
+.day-card--jumah .prayer--jumah .name,
+.day-card--jumah .prayer--jumah .time,
+.day-card--jumah .prayer--jumah .icon {
+    color: #4a3200;
+}
+.day-card--jumah .prayer--jumah .icon-badge { background: rgba(255, 255, 255, 0.4); }
+.day-card--jumah .prayer--jumah .time-end { background: rgba(74, 50, 0, 0.14); color: #4a3200; }
+.day-card--jumah .prayer--jumah.prayer--current { box-shadow: 0 0 0 2px #4a3200; }
+.day-card--jumah .date { color: #b07d00; }
+:root[data-theme='dark'] .day-card--jumah .date { color: #f6d365; }

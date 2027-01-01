@@ -99,6 +99,7 @@ const STRINGS = {
         cookieDecline: 'Отказвам',
         cookieAccept: 'Приемам',
         dayToday: 'Днес',
+        jumahMubarak: '🕌 Джума мубарек',
         dayYesterday: 'Вчера',
         dayTomorrow: 'Утре',
         nowBadge: 'сега',
@@ -219,6 +220,7 @@ const STRINGS = {
         cookieDecline: 'Decline',
         cookieAccept: 'Accept',
         dayToday: 'Today',
+        jumahMubarak: '🕌 Jumu’ah Mubarak',
         dayYesterday: 'Yesterday',
         dayTomorrow: 'Tomorrow',
         nowBadge: 'now',
@@ -1414,7 +1416,7 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
 
     return `
     <div class="swiper-slide">
-        <div class="day-card">
+        <div class="day-card${isFriday ? ' day-card--jumah' : ''}"${isFriday ? ` data-jumah="${strings.jumahMubarak}"` : ''}>
             ${ramadanBanner}
             <div class="date-heading">
                 ${dayBadge}
