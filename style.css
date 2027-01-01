@@ -1846,14 +1846,14 @@ main#content {
 .share-help { margin: 0.5rem 0 0; color: var(--color-muted); font-size: 0.8rem; line-height: 1.4; }
 .feed-stack {
     position: fixed;
-    top: calc(0.6rem + var(--safe-top, 0px));
+    top: calc(2.4rem + var(--safe-top, 0px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 9500;
     width: min(94vw, 27rem);
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0.65rem;
     pointer-events: none;
 }
 .feed-card {
