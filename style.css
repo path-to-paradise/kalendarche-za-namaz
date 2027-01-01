@@ -1574,40 +1574,138 @@ main#content {
 
 /* Islamic calendar page */
 .islamic-body-scroll { justify-content: flex-start; align-items: stretch; overflow-y: auto; text-align: left; padding-top: 1rem; }
-.islamic-today { margin: 0 0 0.75rem; text-align: center; font-weight: 700; color: var(--color-primary); }
-.islamic-month { margin: 1.25rem 0 0.5rem; font-size: 1rem; color: var(--color-muted); text-transform: none; }
+.islamic-today {
+    align-self: center;
+    margin: 0 0 0.9rem;
+    padding: 0.35em 1em;
+    border-radius: 999px;
+    background: rgba(var(--color-primary-rgb), 0.12);
+    color: var(--color-primary-dark);
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+:root[data-theme='dark'] .islamic-today { color: var(--color-primary); }
+
+.islamic-card--eid { --accent: #e11d74; --accent2: #ff7eb3; }
+.islamic-card--night { --accent: #6d5bd0; --accent2: #8b7cf0; }
+.islamic-card--fast { --accent: #0d9488; --accent2: #2dd4bf; }
+.islamic-card--ramadan { --accent: #4f3fc4; --accent2: #8b7cf0; }
+.islamic-card--new,
+.islamic-card--special { --accent: #d9a520; --accent2: #f6d365; }
+
+/* Next-up hero */
+.islamic-hero {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    border-radius: var(--radius-lg, 16px);
+    background: linear-gradient(135deg, var(--accent2, var(--color-primary)), var(--accent, var(--color-primary-dark)));
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+}
+.islamic-hero[hidden] { display: none; }
+.islamic-hero-label { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+.islamic-hero-row { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.4rem; }
+.islamic-hero-emoji { font-size: 2.6rem; line-height: 1; }
+.islamic-hero-mid { flex: 1; min-width: 0; }
+.islamic-hero-title { font-size: 1.1rem; font-weight: 800; line-height: 1.25; }
+.islamic-hero-date { font-size: 0.9rem; opacity: 0.95; margin-top: 0.15rem; }
+.islamic-hero-hijri { font-size: 0.8rem; opacity: 0.85; }
+.islamic-hero-count { text-align: center; min-width: 3.6rem; }
+.islamic-hero-num { font-size: 2.3rem; font-weight: 800; line-height: 1; }
+.islamic-hero-unit { font-size: 0.75rem; font-weight: 700; opacity: 0.9; }
+.islamic-hero-btn {
+    margin-top: 0.8rem;
+    padding: 0.5rem 1.1rem;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #1f2937;
+    font: inherit;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+/* Filters */
+.islamic-filters { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.1rem 0 0.6rem; margin: 0 -0.25rem; -webkit-overflow-scrolling: touch; }
+.islamic-chip {
+    flex: 0 0 auto;
+    margin-left: 0.25rem;
+    padding: 0.45em 1em;
+    border: 2px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.islamic-chip.is-active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+
+.islamic-month {
+    position: sticky;
+    top: -1rem;
+    z-index: 1;
+    margin: 1rem 0 0.5rem;
+    padding: 0.4rem 0;
+    background: var(--color-bg);
+    font-size: 0.95rem;
+    color: var(--color-muted);
+}
+
+/* Cards */
 .islamic-card {
-    position: relative;
-    display: flex;
-    gap: 0.8rem;
-    align-items: flex-start;
     margin-bottom: 0.6rem;
-    padding: 0.8rem 0.9rem;
     border-radius: var(--radius-md, 12px);
     background: var(--color-surface);
-    box-shadow: inset 5px 0 0 var(--accent, var(--color-primary)), var(--shadow-card, 0 1px 4px rgba(0, 0, 0, 0.12));
+    box-shadow: inset 5px 0 0 var(--accent, var(--color-primary)), 0 1px 4px rgba(0, 0, 0, 0.12);
+    overflow: hidden;
 }
-.islamic-card--eid { --accent: #e11d74; }
-.islamic-card--night { --accent: #6d5bd0; }
-.islamic-card--fast { --accent: #0d9488; }
-.islamic-card--ramadan { --accent: #4f3fc4; }
-.islamic-card--new,
-.islamic-card--special { --accent: #d9a520; }
+.islamic-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.8rem 0.9rem 0.8rem 1.1rem;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+}
 .islamic-emoji { font-size: 1.9rem; line-height: 1; }
-.islamic-body { flex: 1; min-width: 0; }
+.islamic-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
 .islamic-title { font-weight: 700; color: var(--color-text); }
-.islamic-date { font-size: 0.9rem; color: var(--color-text); margin-top: 0.15rem; }
-.islamic-hijri { font-size: 0.8rem; color: var(--accent, var(--color-primary)); font-weight: 600; }
-.islamic-desc { font-size: 0.82rem; color: var(--color-muted); margin-top: 0.3rem; }
+.islamic-date { font-size: 0.88rem; color: var(--color-text); }
+.islamic-hijri { font-size: 0.78rem; color: var(--accent, var(--color-primary)); font-weight: 700; }
 .islamic-badge {
     flex: 0 0 auto;
     padding: 0.2em 0.7em;
     border-radius: 999px;
     background: var(--color-surface-alt);
     color: var(--color-muted);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 700;
     white-space: nowrap;
 }
 .islamic-badge.is-now { background: var(--accent, var(--color-primary)); color: #fff; }
+.islamic-chevron { color: var(--color-muted); font-size: 1.1rem; transition: transform 0.2s ease; }
+.islamic-card.is-open .islamic-chevron { transform: rotate(180deg); }
+.islamic-more { padding: 0 1rem 1rem 1.1rem; }
+.islamic-more[hidden] { display: none; }
+.islamic-desc { margin: 0 0 0.7rem; font-size: 0.88rem; color: var(--color-muted); }
+.islamic-section { margin-top: 0.6rem; padding: 0.6rem 0.8rem; border-radius: var(--radius-md, 12px); }
+.islamic-section.is-todo { background: rgba(var(--color-primary-rgb), 0.1); }
+.islamic-section.is-avoid { background: rgba(220, 38, 38, 0.08); }
+.islamic-section-title { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 0.3rem; }
+.islamic-section.is-todo .islamic-section-title { color: var(--color-primary-dark); }
+.islamic-section.is-avoid .islamic-section-title { color: #b91c1c; }
+:root[data-theme='dark'] .islamic-section.is-todo .islamic-section-title { color: var(--color-primary); }
+:root[data-theme='dark'] .islamic-section.is-avoid .islamic-section-title { color: #fca5a5; }
+.islamic-list-items { margin: 0; padding-left: 1.1rem; font-size: 0.88rem; color: var(--color-text); }
+.islamic-list-items li { margin: 0.25rem 0; }
 .islamic-note { margin: 1rem 0 2rem; }
