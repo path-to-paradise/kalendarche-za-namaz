@@ -838,6 +838,7 @@ function setupNoteVisibilitySettings() {
         buttons?.forEach((button) => {
             button.classList.toggle('is-active', (button.dataset.value === 'on') === show);
         });
+        document.dispatchEvent(new Event('notes-visibility'));
     };
     apply();
     buttons?.forEach((button) => {
@@ -963,6 +964,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     swiperInstance.on('slideChange', () => {
         todayButton.hidden = swiperInstance.activeIndex === TODAY_SLIDE_INDEX;
     });
+    swiperInstance.on('slideChangeTransitionEnd', () =>
+        fitCards(false, swiperInstance)
+    );
+    window.addEventListener('resize', () => fitCards(true, swiperInstance));
+    document.addEventListener('notes-visibility', () =>
+        fitCards(true, swiperInstance)
+    );
     todayButton.addEventListener('click', () => {
         swiperInstance.slideTo(TODAY_SLIDE_INDEX);
     });
@@ -976,6 +984,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     setInterval(updateCurrentPrayerHighlight, 30000);
 });
+
+// With the forbidden/recommended notes switched on, a day can be taller than
+// the screen, and slides can't scroll (see .swiper-slide). So the cards are
+// shrunk just enough to fit: the active card is measured at full size and a
+// shared --fit factor (CSS zoom on .day-card) is set. Days differ slightly in
+// height, so the smallest factor seen is kept until the next reset.
+let fitFactor = 1;
+function fitCards(reset, swiperInstance) {
+    const root = document.documentElement;
+    if (reset) {
+        fitFactor = 1;
+    }
+    const slide = swiperInstance?.slides?.[swiperInstance.activeIndex];
+    const card = slide?.querySelector('.day-card');
+    if (root.hasAttribute('data-hide-notes') || !card) {
+        root.style.setProperty('--fit', '1');
+        fitFactor = 1;
+        return;
+    }
+    card.style.zoom = '1';
+    const style = getComputedStyle(slide);
+    const available =
+        slide.clientHeight -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom);
+    const needed = card.offsetHeight;
+    card.style.zoom = '';
+    if (available > 0 && needed > available) {
+        fitFactor = Math.min(fitFactor, Math.max(0.5, available / needed));
+    }
+    root.style.setProperty('--fit', fitFactor.toFixed(3));
+}
 
 // Holds whatever prayer-time data is currently loaded so a naming-style
 // change can re-render all slides without re-fetching from the network.
@@ -1060,6 +1100,7 @@ function renderPrayerSlides(allNamazForThisYear, swiperInstance) {
 
     swiperInstance.slideTo(TODAY_SLIDE_INDEX);
     updateCurrentPrayerHighlight();
+    requestAnimationFrame(() => fitCards(true, swiperInstance));
 }
 
 function updateCurrentPrayerHighlight() {

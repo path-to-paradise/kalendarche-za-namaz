@@ -574,6 +574,8 @@ main#content {
        text more than what was tested here. The same reasoning
        applies to every other px value in this file within .day-card. */
     padding: clamp(14px, 4vw, 24px);
+    /* Set by fitCards() in app.js when the extra notes make a day taller than the screen. */
+    zoom: var(--fit, 1);
 }
 
 .ramadan-banner {
@@ -1374,3 +1376,11 @@ main#content {
 }
 .name-input:focus { outline: none; border-color: var(--color-primary); }
 .modal__card p.name-saved { margin: 0.4rem 0 0; color: var(--color-primary); font-weight: 600; font-size: 0.9rem; }
+
+/* Notes shown: keep them compact so more fits before any shrinking kicks in. */
+:root:not([data-hide-notes]) .forbidden-note,
+:root:not([data-hide-notes]) .recommended-note {
+    font-size: 10.5px;
+    padding: 0.25em 0.7em;
+    line-height: 1.25;
+}
