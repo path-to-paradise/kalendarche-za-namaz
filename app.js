@@ -140,7 +140,7 @@ const STRINGS = {
         forbiddenInfoNotAllowed: 'Нафиле намаз без причина не е позволен.',
         forbiddenInfoIntro: 'Три периода през деня:',
         forbiddenInfoItem1: 'След Сабах, до ~15 мин. след Изгрев.',
-        forbiddenInfoItem2: 'По пладне, в зенита (без петък — заради Джумая).',
+        forbiddenInfoItem2: 'По пладне, в зенита – около 15 мин. преди Обед (без петък — заради Джумая).',
         forbiddenInfoItem3: 'След Икинди, до залез (Акшам).',
         forbiddenInfoPrayedNote:
             'Забраната е след извършване на Сабах/Икинди, не от началото на времето му.',
@@ -285,7 +285,7 @@ const STRINGS = {
             'Voluntary (nafl) prayer without a specific reason is not allowed.',
         forbiddenInfoIntro: 'Three periods of the day:',
         forbiddenInfoItem1: 'After Fajr, until ~15 min after sunrise.',
-        forbiddenInfoItem2: "At zenith, midday (not on Fridays — Jumah).",
+        forbiddenInfoItem2: "At zenith, midday \u2013 about 15 min before Dhuhr (not on Fridays \u2014 Jumah).",
         forbiddenInfoItem3: 'After Asr, until sunset (Maghrib).',
         forbiddenInfoPrayedNote:
             "The prohibition starts once Fajr/Asr is prayed, not at the start of its time.",
@@ -1242,6 +1242,14 @@ const DUHA_MINUTES_AFTER_SUNRISE = 45;
 // guidance, rather than cutting it as close as possible.
 const FORBIDDEN_MINUTES_AFTER_SUNRISE = 15;
 
+// Duha ends, and the midday prohibition begins, shortly BEFORE Dhuhr — when the
+// sun reaches its zenith — not at Dhuhr itself. Scholars put this roughly 7-15
+// minutes before Dhuhr (Hanafi sources ~7-10, Ibn Uthaymin 10-15) and Turkish
+// sources advise stopping about 20 minutes early. 15 minutes is used as a safe
+// margin, in the same spirit as the margin after sunrise. Change this single
+// number to adjust both the end of Duha and the start of the forbidden window.
+const DUHA_ENDS_MINUTES_BEFORE_DHUHR = 15;
+
 function calculateTehajjudPrayer(maghribPrayerTime, nextDayFajrPrayerTime) {
     if (!maghribPrayerTime || !nextDayFajrPrayerTime) {
         return 'липсва';
@@ -1584,8 +1592,9 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
     // and sunset — no separate astronomical data needed. The window from
     // zenith until Dhuhr begins is forbidden for voluntary prayer, except
     // on Fridays (a recognised exception tied to Jumah).
-    const zenith = minutesToTimeString(
-        (timeStringToMinutes(sunrise) + timeStringToMinutes(maghrib)) / 2
+    const zenith = addMinutesToTimeString(
+        dhuhr,
+        -DUHA_ENDS_MINUTES_BEFORE_DHUHR
     );
     const zenithNoteHtml = isFriday
         ? ''
@@ -1595,9 +1604,9 @@ function getPrayerTemplate(prayerTimes, fullDate, nextDayFajr) {
         combineDateAndTime(fullDate, down),
         combineDateAndTime(fullDate, sunrise)
     );
-    // Duha ends when the forbidden zenith window begins; on Fridays that
-    // window doesn't apply, so it runs until Jumah/Dhuhr.
-    const duhaEnd = isFriday ? dhuhr : zenith;
+    // Duha ends shortly before Dhuhr (the zenith), on every day including
+    // Fridays - the forbidden-note exception for Jumah doesn't extend Duha.
+    const duhaEnd = zenith;
     const duhaInterval = getIntervalAttrs(
         combineDateAndTime(fullDate, duha),
         combineDateAndTime(fullDate, duhaEnd)
