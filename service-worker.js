@@ -13,6 +13,7 @@ const APP_SHELL_PATHS = [
     '/index.html',
     '/fallback.html',
     '/style.css',
+    '/version.js',
     '/app.js',
     '/love-popup.js',
     '/tasbih.js',

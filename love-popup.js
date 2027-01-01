@@ -213,6 +213,7 @@
                     userAgent: navigator.userAgent,
                     standalone: !!navigator.standalone,
                     hasPopup: isIphone,
+                    version: window.APP_VERSION || '',
                     popupOff: isIphone ? !isEnabled() : false,
                     prayed: prayedSnapshot(),
                     settings: settingsSnapshot()

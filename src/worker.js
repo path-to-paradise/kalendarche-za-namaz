@@ -111,6 +111,7 @@ export default {
                 // Logged on every open, even when the welcome popup is switched off.
                 popupOff: typeof b.popupOff === 'boolean' ? b.popupOff : !!old.popupOff,
                 hasPopup: typeof b.hasPopup === 'boolean' ? b.hasPopup : old.hasPopup,
+                version: String(b.version || '').slice(0, 20) || old.version || '',
                 events: old.events || [],
                 settings: b.settings ? cleanSettings(b.settings) : old.settings || {},
                 prayed: b.prayed ? mergePrayed(old.prayed, cleanPrayed(b.prayed)) : old.prayed || {}
@@ -334,7 +335,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>App version</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -507,6 +508,7 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('First opened',f.toLocaleDateString());
   cell('IP',el('span','mono',v.ip||'-'));
   cell('Country',v.country||'-');
+  cell('App version',el('span','badge b-pwa',v.version?'v'+v.version:'-'));
   cell('Opened as',el('span','badge '+(v.standalone?'b-pwa':'b-web'),v.standalone?'Installed app':'Browser'));
   var dv=el('span','muted',device(v.userAgent)); dv.title=v.userAgent||''; cell('Device',dv);
   cell('App opens',opensCell(v));

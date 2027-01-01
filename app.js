@@ -99,6 +99,7 @@ const STRINGS = {
         cookieDecline: 'Отказвам',
         cookieAccept: 'Приемам',
         dayToday: 'Днес',
+        versionLabel: 'Версия',
         tutTitle: 'Как да отбелязваш изпълнен намаз',
         tutText1: 'До всеки от петте задължителни намаза има кръгче. Опитай сега – докосни кръгчето в примера:',
         tutDemoName: 'Сабах',
@@ -230,6 +231,7 @@ const STRINGS = {
         cookieDecline: 'Decline',
         cookieAccept: 'Accept',
         dayToday: 'Today',
+        versionLabel: 'Version',
         tutTitle: 'How to mark a prayer as done',
         tutText1: 'Next to each of the five obligatory prayers there is a circle. Try it now – tap the circle in the example:',
         tutDemoName: 'Fajr',
@@ -955,6 +957,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupInstallPrompt();
     setupThemeSettings();
     setupNameSetting();
+    const versionLabel = document.querySelector('#app-version');
+    if (versionLabel && window.APP_VERSION) {
+        versionLabel.textContent = `${getStrings().versionLabel} ${window.APP_VERSION}`;
+    }
     setupPrayedChecks();
     setupNoteVisibilitySettings();
     setupForbiddenTimesInfo();

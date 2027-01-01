@@ -1527,3 +1527,6 @@ main#content {
 .day-card--jumah .prayer--jumah:has(.prayer-check.is-done) .name { color: #4a3200; }
 .day-card--jumah .prayer--jumah .prayer-check { background: rgba(255, 255, 255, 0.55); color: rgba(74, 50, 0, 0.3); }
 .day-card--jumah .prayer--jumah .prayer-check.is-done { background: #4a3200; color: #f6d365; box-shadow: none; }
+
+.app-version { margin: 1rem 0 0; text-align: center; color: var(--color-muted); font-size: 0.8rem; }
+.modal__card p.app-version { color: var(--color-muted); font-size: 0.8rem; }
