@@ -2,7 +2,7 @@
 // Bindings: ANSWERS (KV namespace). Secrets: ADMIN_USER, ADMIN_PASSWORD.
 const VISIT_PREFIX = 'visit:';
 const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
-const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip', 'islamic_calendar_open'];
+const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip', 'islamic_calendar_open', 'islamic_tutorial_done', 'islamic_tutorial_skip'];
 
 const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'duha', 'tahajjud'];
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -335,7 +335,7 @@ tr:hover td{background:var(--alt)}
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
  </div>
  <h2 class="sec">People &amp; app opens</h2>
- <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>App version</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th><th>Checkmark tutorial</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
+ <div class="card"><table><thead><tr><th>Name</th><th>Opens</th><th>Yes</th><th>No</th><th>Last answer</th><th>Last opened</th><th>First opened</th><th>IP address</th><th>Country</th><th>App version</th><th>Opened as</th><th>Device</th><th>App opens</th><th>Welcome popup</th><th>Tasbih</th><th>Settings</th><th>Qibla location</th><th>Prayers marked</th><th>Checkmark tutorial</th><th>Calendar tutorial</th></tr></thead><tbody id="prows"></tbody></table><div class="empty" id="pempty" hidden>No app opens recorded yet.</div></div>
  <div class="pager" id="ppager"></div>
  <h2 class="sec">Answers</h2>
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
@@ -431,7 +431,7 @@ function opensCell(v){
  tog.onclick=function(){open=!open;draw()};
  draw(); box.appendChild(list); box.appendChild(tog); return box}
 
-var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar'};
+var EVENT_LABELS={hide_button:'Tapped \u201Chide\u201D in the popup',settings_off:'Turned off in Settings',settings_on:'Turned on in Settings',settings_open:'Opened Settings',setting_change:'Changed setting',tasbih_open:'Opened Tasbih',tasbih_count:'Counted',tasbih_reset:'Reset Tasbih',qibla_use:'Used Qibla',name_change:'Changed name',prayer_check:'Marked prayer',tutorial_done:'Finished the checkmark tutorial',tutorial_skip:'Skipped the checkmark tutorial',islamic_calendar_open:'Opened Islamic calendar',islamic_tutorial_done:'Finished the calendar tutorial',islamic_tutorial_skip:'Skipped the calendar tutorial'};
 function popupCell(v){
  var box=el('div','opens'), off=!!v.popupOff, log=(v.events||[]).filter(function(e){return e.type==='hide_button'||e.type==='settings_off'||e.type==='settings_on'}).reverse(), open=false;
  if(v.hasPopup===false){box.appendChild(el('span','muted','n/a (iPhone only)')); return box}
@@ -456,9 +456,9 @@ function logCell(v,types,summary){
 function tasbihCell(v){return logCell(v,['tasbih_open','tasbih_count','tasbih_reset'],function(log){
  var opens=log.filter(function(e){return e.type==='tasbih_open'}).length, c=(v.settings||{}).tasbihCount;
  return el('div','',(opens?'Opened '+opens+'x':'')+(c!==undefined?(opens?' \u00B7 ':'')+'count now '+c:''))})}
-function tutorialCell(v){var log=(v.events||[]).filter(function(e){return e.type==='tutorial_done'||e.type==='tutorial_skip'}).reverse(), box=el('div');
+function tutorialCell(v,doneType,skipType){doneType=doneType||'tutorial_done'; skipType=skipType||'tutorial_skip'; var log=(v.events||[]).filter(function(e){return e.type===doneType||e.type===skipType}).reverse(), box=el('div');
  if(!log.length){box.appendChild(el('span','badge b-web','Not yet')); return box}
- var last=log[0], ok=last.type==='tutorial_done';
+ var last=log[0], ok=last.type===doneType;
  box.appendChild(el('span','badge '+(ok?'b-yes':'b-no'),ok?'Completed':'Skipped'));
  box.appendChild(el('div','muted',new Date(last.t).toLocaleString()+(last.detail?' \u00B7 '+last.detail:'')));
  return box}
@@ -524,6 +524,7 @@ function renderPeople(){var body=$('prows'); body.textContent='';
   cell('Qibla location',qiblaCell(v));
   cell('Prayers marked',prayedCell(v));
   cell('Checkmark tutorial',tutorialCell(v));
+  cell('Calendar tutorial',tutorialCell(v,'islamic_tutorial_done','islamic_tutorial_skip'));
   body.appendChild(tr)});
  $('pempty').hidden=all.length>0}
 

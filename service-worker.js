@@ -20,6 +20,7 @@ const APP_SHELL_PATHS = [
     '/qibla.js',
     '/islamic.js',
     '/tutorial.js',
+    '/islamic-tutorial.js',
     '/manifest.json'
 ];
 

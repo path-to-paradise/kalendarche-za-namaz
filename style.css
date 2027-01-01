@@ -1709,3 +1709,21 @@ main#content {
 .islamic-list-items { margin: 0; padding-left: 1.1rem; font-size: 0.88rem; color: var(--color-text); }
 .islamic-list-items li { margin: 0.25rem 0; }
 .islamic-note { margin: 1rem 0 2rem; }
+
+/* Calendar tutorial */
+.tut-icon-demo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.4rem;
+    height: 3.4rem;
+    margin: 0.5rem 0;
+    border: 2px solid var(--color-primary);
+    border-radius: 50%;
+    background: rgba(var(--color-primary-rgb), 0.12);
+    color: var(--color-primary);
+    animation: tut-pulse 1.4s ease-out infinite;
+}
+.tut-icon-demo svg { width: 1.7rem; height: 1.7rem; }
+.tut-demo-card { text-align: left; margin: 0.6rem 0; }
+.tutorial-arrow[hidden] { display: none; }

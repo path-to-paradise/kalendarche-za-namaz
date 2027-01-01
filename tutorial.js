@@ -5,6 +5,8 @@
     // Bump this number to show the tutorial again to EVERYONE, as if nobody had
     // finished it (devices store the version they completed).
     var TUTORIAL_VERSION = '2';
+    // Lets the calendar tutorial wait for a later open if this one is still pending.
+    window.checkTutorialSeenAtLoad = (function () { try { return localStorage.getItem(SEEN_KEY) === TUTORIAL_VERSION; } catch (e) { return false; } })();
     var modal = document.getElementById('tutorial-modal');
     var check = document.getElementById('tutorial-check');
     var skip = document.getElementById('tutorial-skip');
