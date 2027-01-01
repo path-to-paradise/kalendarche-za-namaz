@@ -964,12 +964,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     swiperInstance.on('slideChange', () => {
         todayButton.hidden = swiperInstance.activeIndex === TODAY_SLIDE_INDEX;
     });
+    swiperInstance.on('slideChange', () => fitCards(swiperInstance));
     swiperInstance.on('slideChangeTransitionEnd', () =>
-        fitCards(false, swiperInstance)
+        fitCards(swiperInstance)
     );
-    window.addEventListener('resize', () => fitCards(true, swiperInstance));
+    window.addEventListener('resize', () => fitCards(swiperInstance));
     document.addEventListener('notes-visibility', () =>
-        fitCards(true, swiperInstance)
+        fitCards(swiperInstance)
     );
     todayButton.addEventListener('click', () => {
         swiperInstance.slideTo(TODAY_SLIDE_INDEX);
@@ -986,35 +987,41 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 // With the forbidden/recommended notes switched on, a day can be taller than
-// the screen, and slides can't scroll (see .swiper-slide). So the cards are
-// shrunk just enough to fit: the active card is measured at full size and a
-// shared --fit factor (CSS zoom on .day-card) is set. Days differ slightly in
-// height, so the smallest factor seen is kept until the next reset.
-let fitFactor = 1;
-function fitCards(reset, swiperInstance) {
-    const root = document.documentElement;
-    if (reset) {
-        fitFactor = 1;
-    }
-    const slide = swiperInstance?.slides?.[swiperInstance.activeIndex];
-    const card = slide?.querySelector('.day-card');
-    if (root.hasAttribute('data-hide-notes') || !card) {
-        root.style.setProperty('--fit', '1');
-        fitFactor = 1;
+// the screen, and slides can't scroll (see .swiper-slide). So each card is
+// measured at full size and shrunk (CSS zoom) just enough to fit. The active
+// card and its two neighbours are measured, so the next/previous day is
+// already the right size before it slides into view. Off-screen slides use
+// content-visibility:auto (placeholder height), so they are switched to
+// visible while being measured.
+const fittedCards = new Set();
+function fitCards(swiperInstance) {
+    const hideNotes = document.documentElement.hasAttribute('data-hide-notes');
+    fittedCards.forEach((card) => {
+        card.style.zoom = '';
+    });
+    fittedCards.clear();
+    if (hideNotes || !swiperInstance?.slides) {
         return;
     }
-    card.style.zoom = '1';
-    const style = getComputedStyle(slide);
-    const available =
-        slide.clientHeight -
-        parseFloat(style.paddingTop) -
-        parseFloat(style.paddingBottom);
-    const needed = card.offsetHeight;
-    card.style.zoom = '';
-    if (available > 0 && needed > available) {
-        fitFactor = Math.min(fitFactor, Math.max(0.5, available / needed));
-    }
-    root.style.setProperty('--fit', fitFactor.toFixed(3));
+    const active = swiperInstance.activeIndex;
+    [active - 1, active, active + 1].forEach((index) => {
+        const slide = swiperInstance.slides[index];
+        const card = slide?.querySelector('.day-card');
+        if (!card) {
+            return;
+        }
+        slide.style.contentVisibility = 'visible';
+        const style = getComputedStyle(slide);
+        const available =
+            slide.clientHeight -
+            parseFloat(style.paddingTop) -
+            parseFloat(style.paddingBottom);
+        const needed = card.offsetHeight;
+        if (available > 0 && needed > available) {
+            card.style.zoom = Math.max(0.4, available / needed).toFixed(3);
+            fittedCards.add(card);
+        }
+    });
 }
 
 // Holds whatever prayer-time data is currently loaded so a naming-style
@@ -1100,7 +1107,7 @@ function renderPrayerSlides(allNamazForThisYear, swiperInstance) {
 
     swiperInstance.slideTo(TODAY_SLIDE_INDEX);
     updateCurrentPrayerHighlight();
-    requestAnimationFrame(() => fitCards(true, swiperInstance));
+    requestAnimationFrame(() => fitCards(swiperInstance));
 }
 
 function updateCurrentPrayerHighlight() {

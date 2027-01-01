@@ -574,8 +574,6 @@ main#content {
        text more than what was tested here. The same reasoning
        applies to every other px value in this file within .day-card. */
     padding: clamp(14px, 4vw, 24px);
-    /* Set by fitCards() in app.js when the extra notes make a day taller than the screen. */
-    zoom: var(--fit, 1);
 }
 
 .ramadan-banner {
