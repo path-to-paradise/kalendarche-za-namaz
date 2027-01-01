@@ -458,17 +458,13 @@
                     </div>
                 </div>
             </div>
-            <div id="settings-modal" class="modal" hidden>
-                <div class="modal__card">
-                    <button
-                        class="modal__close"
-                        type="button"
-                        data-i18n-aria="closeAriaLabel"
-                        aria-label="Затвори"
-                    >
-                        &times;
-                    </button>
-                    <h3 data-i18n="settingsTitle">Настройки</h3>
+            <div id="settings-modal" class="tasbih-page settings-page" hidden>
+                <div class="tasbih-page__bar">
+                    <button class="tasbih-back" type="button" data-i18n-aria="tasbihBack" aria-label="Към календара"><span aria-hidden="true">&#8592;</span> <span data-i18n="tasbihBack">Към календара</span></button>
+                    <h2 data-i18n="settingsTitle">Настройки</h2>
+                </div>
+                <div class="tasbih-page__body settings-body">
+                <div class="settings-content">
 
                     <p class="settings-section-label" data-i18n="themeLabel">Тема</p>
                     <div class="theme-toggle" role="group" aria-label="Тема">
@@ -674,6 +670,7 @@
                         </button>
                     </div>
                     <p id="app-version" class="app-version"></p>
+                </div>
                 </div>
             </div>
             <main id="content">

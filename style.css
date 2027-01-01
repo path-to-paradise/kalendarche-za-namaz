@@ -1727,3 +1727,11 @@ main#content {
 .tut-icon-demo svg { width: 1.7rem; height: 1.7rem; }
 .tut-demo-card { text-align: left; margin: 0.6rem 0; }
 .tutorial-arrow[hidden] { display: none; }
+
+/* Settings as its own page */
+.settings-body { justify-content: flex-start; align-items: center; overflow-y: auto; text-align: left; padding-top: 1.25rem; }
+.settings-content { width: 100%; max-width: 460px; padding-bottom: 2rem; }
+.settings-content .settings-section-label { margin: 1.4rem 0 0.5rem; }
+.settings-content .settings-section-label:first-child { margin-top: 0; }
+.settings-content .theme-toggle { flex-wrap: wrap; }
+.name-saved { margin: 0.4rem 0 0; color: var(--color-primary); font-weight: 600; font-size: 0.9rem; }

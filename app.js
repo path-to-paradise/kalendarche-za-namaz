@@ -754,7 +754,7 @@ function setupNameSetting() {
 function setupThemeSettings() {
     const settingsButton = document.querySelector('#settings-button');
     const settingsModal = document.querySelector('#settings-modal');
-    const closeButton = settingsModal?.querySelector('.modal__close');
+    const closeButton = settingsModal?.querySelector('.tasbih-back');
     const themeButtons = settingsModal?.querySelectorAll('[data-theme-mode]');
     const colorButtons = settingsModal?.querySelectorAll(
         '[data-color-theme-option]'
@@ -782,17 +782,23 @@ function setupThemeSettings() {
     applyColorTheme(colorTheme);
     updateActiveButtons();
 
+    // Settings is its own page (like the tasbih and compass pages); the phone's
+    // back button closes it.
     settingsButton?.addEventListener('click', () => {
         trackEvent('settings_open');
         settingsModal.hidden = false;
+        if (location.hash !== '#settings') {
+            history.pushState(null, '', '#settings');
+        }
     });
     closeButton?.addEventListener('click', () => {
         settingsModal.hidden = true;
-    });
-    settingsModal?.addEventListener('click', (event) => {
-        if (event.target === settingsModal) {
-            settingsModal.hidden = true;
+        if (location.hash === '#settings') {
+            history.back();
         }
+    });
+    window.addEventListener('popstate', () => {
+        settingsModal.hidden = location.hash !== '#settings';
     });
 
     themeButtons?.forEach((button) => {
