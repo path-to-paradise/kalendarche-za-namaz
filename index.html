@@ -389,6 +389,31 @@
                     <p id="qibla-error" class="tasbih-hint" hidden></p>
                 </div>
             </div>
+            <div id="tutorial-modal" class="modal" hidden>
+                <div class="modal__card tutorial-card">
+                    <div class="tutorial-step" data-step="1">
+                        <h3 data-i18n="tutTitle">Как да отбелязваш изпълнен намаз</h3>
+                        <p data-i18n="tutText1">До всеки от петте задължителни намаза има кръгче. Опитай сега – докосни кръгчето в примера:</p>
+                        <div class="prayer tutorial-demo">
+                            <span class="name">
+                                <button id="tutorial-check" class="tut-check" type="button" aria-label="Demo">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                                </button>
+                                <span data-i18n="tutDemoName">Сабах</span>
+                            </span>
+                            <span class="time">05:12</span>
+                        </div>
+                        <p class="tutorial-arrow" data-i18n="tutTap">👆 Докосни кръгчето</p>
+                        <button id="tutorial-skip" class="tasbih-reset" type="button" data-i18n="tutSkip">Пропусни</button>
+                    </div>
+                    <div class="tutorial-step" data-step="2" hidden>
+                        <div class="whatsnew-emoji">&#127881;</div>
+                        <h3 data-i18n="tutGoodTitle">Браво!</h3>
+                        <p data-i18n="tutText2">Така отбелязваш, че си изпълнил намаза. Докосни отново кръгчето, за да го премахнеш. Отметките се пазят за всеки ден.</p>
+                        <button id="tutorial-done" class="tasbih-reset tasbih-reset--primary" type="button" data-i18n="tutDone">Готово</button>
+                    </div>
+                </div>
+            </div>
             <div id="whatsnew-modal" class="modal" hidden>
                 <div class="modal__card whatsnew-card">
                     <button class="modal__close" type="button" data-i18n-aria="closeAriaLabel" aria-label="Затвори">&times;</button>
@@ -611,6 +636,8 @@
                     </form>
                     <p id="name-saved" class="name-saved" hidden></p>
 
+                    <button id="tutorial-replay" class="tasbih-reset tutorial-replay" type="button" data-i18n="tutReplay">Покажи урока за отметки</button>
+
                     <p class="settings-section-label" data-i18n="languageLabel">Език</p>
                     <div class="theme-toggle" role="group" aria-label="Език">
                         <button
@@ -669,6 +696,7 @@
         <script src="./app.js"></script>
         <script src="./tasbih.js"></script>
         <script src="./qibla.js"></script>
+        <script src="./tutorial.js"></script>
         <script src="./love-popup.js"></script>
     </body>
 </html>

@@ -17,6 +17,7 @@ const APP_SHELL_PATHS = [
     '/love-popup.js',
     '/tasbih.js',
     '/qibla.js',
+    '/tutorial.js',
     '/manifest.json'
 ];
 
