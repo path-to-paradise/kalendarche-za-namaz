@@ -1098,6 +1098,17 @@ const TODAY_SLIDE_INDEX = 1;
 // days on every periodic check.
 let activeDaySlides = [];
 
+// The yearly tables have no 29 February, but the rolling one-year window
+// reaches it in leap years. When a day is missing, reuse the closest earlier
+// day of the same month (the times differ by only a minute or so).
+function getDayTimes(table, month, day) {
+    const monthTable = table[month] || {};
+    for (let d = day; d >= 1; d--) {
+        if (monthTable[d]) return monthTable[d];
+    }
+    return null;
+}
+
 function renderPrayerSlides(allNamazForThisYear, swiperInstance) {
     let currentFullDate = new Date();
     currentFullDate.setHours(0, 0, 0, 0);
@@ -1114,15 +1125,13 @@ function renderPrayerSlides(allNamazForThisYear, swiperInstance) {
         // For example: January is 0, February is 1, etc.
         const currentMonth = currentFullDate.getMonth() + 1;
         const currentDate = currentFullDate.getDate();
-        const allNamazForCurrentMonth = allNamazForThisYear[currentMonth];
-        const allNamazForCurrentDay = allNamazForCurrentMonth[currentDate];
+        const allNamazForCurrentDay = { ...getDayTimes(allNamazForThisYear, currentMonth, currentDate) };
 
         const nextFullDate = new Date(currentFullDate);
         nextFullDate.setDate(currentDate + 1);
         const nextDate = nextFullDate.getDate();
         const nextMonth = nextFullDate.getMonth() + 1;
-        const allNamazForNextMonth = allNamazForThisYear[nextMonth];
-        const allNamazForTheNextDay = allNamazForNextMonth[nextDate];
+        const allNamazForTheNextDay = getDayTimes(allNamazForThisYear, nextMonth, nextDate);
 
         const tehajjudPrayerTime = calculateTehajjudPrayer(
             allNamazForCurrentDay.maghrib,
