@@ -233,13 +233,15 @@ Open `https://<your-worker-url>/admin`.
 * **Controls:** show a tutorial again on their next open, switch the iPhone popup on/off, set their city (applied on next open).
 * Name history shows every name a person used.
 
-**Tracking** (card under the top number)
-* **Everyone** (default): every device is tracked as described above.
-* **Only people I choose:** only people you mark as *Tracked* are followed (opens, activity, prayers, notifications). Everyone else keeps just a tiny record (id, name, device, last seen, written at most once a day) so you can find them and switch them on, and their app stops sending activity altogether, which saves Worker and KV usage. Old data of people you stop tracking is kept but no longer grows.
-* Use *Track all listed* / *Track none* for bulk changes, or the **Tracked / Not tracked** button on a person's card. Changes reach a device on its next app open (the app remembers the answer in `localStorage.trackingOff`).
-* Switching to *Only people I choose* starts with nobody selected, so pick people first if you want to keep following them.
-* Things that are features, not tracking, still work for untracked people: the welcome popup and its on/off switch, tutorials and city set from the admin, and prayer sharing itself. Their prayer-sharing notification delivery/seen history is not recorded. The yes/no answers are unaffected.
-* KV: `config:tracking` (`{mode}`) and a `tracked` flag on each `visit:<deviceId>` record.
+**Tracking** (card under the top number, plus a button on every person's card)
+* Every person's card has a **Tracking: ON / OFF** button. Switching a person OFF stops all activity collection for them (opens, activity, prayers, notifications); ON resumes it. It takes effect on their next app open, and their old data is kept.
+* **Mode** decides the default for people you have not touched:
+  * **Everyone** (default): everyone is tracked, new people too, except people you switched OFF.
+  * **Only people I choose:** only people switched ON are tracked; new people start untracked.
+* An untracked device keeps just a tiny record (id, name, device, last seen, written at most once a day) so you can find it and switch it on, and its app stops sending activity altogether, which saves Worker and KV usage.
+* *Track all listed* / *Track none* switch everyone in the list at once.
+* Things that are features, not tracking, still work for untracked people: the welcome popup and its on/off switch, tutorials and city set from the admin, and prayer sharing itself. Their sharing-notification delivery/seen history is not recorded. The yes/no answers are unaffected.
+* KV: `config:tracking` (`{mode}`) and a `tracked` flag on each `visit:<deviceId>` record (the app remembers the answer in `localStorage.trackingOff`).
 
 **Prayer times** (card above *Admin access*)
 * Shows when the tables **in the live app** and **on GitHub** were last changed (read from `time-table/meta.json`, which the Action rewrites whenever it commits), a badge *Live app is up to date* / *Deploying...*, the last Action run (succeeded / failed / running, scheduled or manual, link to GitHub) and the last few runs. If the last run succeeded but the tables did not change, it says grandmufti.bg had nothing new.

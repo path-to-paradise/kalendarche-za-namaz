@@ -20,7 +20,8 @@ async function getTrackingMode(env, fresh) {
     trackingCache = { t: Date.now(), mode };
     return mode;
 }
-const isTracked = (mode, rec) => mode !== 'selected' || !!(rec && rec.tracked === true);
+// "selected": only people switched on. "all": everyone except people switched off one by one.
+const isTracked = (mode, rec) => (mode === 'selected' ? !!(rec && rec.tracked === true) : !(rec && rec.tracked === false));
 
 const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'duha', 'tahajjud'];
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -1063,6 +1064,9 @@ tr:hover td{background:var(--alt)}
 .notif-line{padding:.3rem 0;border-top:1px dashed var(--border)}.notif-line:first-child{border-top:0}.notif-text{font-weight:600}
 .use-line{padding:.1rem 0}.use-line.dim{color:var(--muted)}.use-ico{display:inline-block;width:1.4rem}
 .pinbtn.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.trackbtn{border:0;border-radius:999px;padding:.3em 1em;font-size:.78rem;font-weight:800;letter-spacing:.02em}
+.trackbtn.on{background:var(--primary);color:#fff}.trackbtn.off{background:var(--no-bg);color:var(--no);border:1px solid var(--border)}
+.trackbtn:disabled{opacity:.5}
 .acc-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.4rem 0}
 .acc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;margin-top:.6rem}
 .acc-form label{display:block;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.2rem}
@@ -1374,14 +1378,12 @@ function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId
   pb.onclick=function(){var p=getPins(),i=p.indexOf(v.deviceId); if(i>-1)p.splice(i,1); else p.push(v.deviceId); setPins(p); renderPeople()};
   nm.appendChild(pb);
   var unt=null;
-  if(TRACK==='selected'){
-   var isT=v.tracked===true, tb=el('button','pinbtn'+(isT?' on':''),isT?'Tracked':'Not tracked'); tb.type='button';
-   tb.title=isT?'Click to stop tracking this person':'Click to start tracking this person';
-   tb.onclick=function(){tb.disabled=true; apost('/api/admin/tracking',{deviceId:v.deviceId,tracked:!isT}).then(function(j){
-    if(j.ok){v.tracked=j.tracked; renderTracking(); renderPeople()} else {tb.disabled=false; alert(j.error||'Could not save')}})};
-   nm.appendChild(tb);
-   if(!isT) unt=el('div','muted','Not tracked \u2013 only name and device are kept, nothing else is collected. Takes effect on their next app open.');
-  }
+  var isT=trackedNow(v), tb=el('button','trackbtn '+(isT?'on':'off'),isT?'Tracking: ON':'Tracking: OFF'); tb.type='button';
+  tb.title=isT?'Click to stop tracking this person':'Click to start tracking this person';
+  tb.onclick=function(){tb.disabled=true; apost('/api/admin/tracking',{deviceId:v.deviceId,tracked:!isT}).then(function(j){
+   if(j.ok){v.tracked=j.tracked; renderTracking(); renderPeople()} else {tb.disabled=false; alert(j.error||'Could not save')}})};
+  nm.appendChild(tb);
+  if(!isT) unt=el('div','muted','Tracking is off \u2013 only name and device are kept, nothing else is collected. Takes effect on their next app open.');
   var nameBox=el('div'); nameBox.appendChild(nm); if(unt)nameBox.appendChild(unt); var nh=nameHistoryBox(v); if(nh)nameBox.appendChild(nh);
   cell('Name',nameBox);
   // The four things most wanted at a glance come first.
@@ -1483,21 +1485,22 @@ function renderAccess(){
  if(AUTH.recoveryLogin) box.appendChild(el('p','muted','The Cloudflare secrets ADMIN_USER / ADMIN_PASSWORD also work as a recovery login.'));
 }
 /* ---- Tracking: everyone, or only the people chosen here ---- */
-function trackedCount(){return VISITS.filter(function(v){return v.tracked===true}).length}
+function trackedNow(v){return TRACK==='selected'?v.tracked===true:v.tracked!==false}
+function trackedCount(){return VISITS.filter(trackedNow).length}
 function renderTracking(){
  var box=$('tracking-body'); box.textContent=''; var sel=TRACK==='selected';
  var st=el('div','tl'); st.appendChild(el('strong','','Mode')); st.appendChild(el('span','badge '+(sel?'b-pwa':'b-ok'),sel?'Only people I choose':'Everyone')); box.appendChild(st);
  box.appendChild(el('p','muted',sel
   ? trackedCount()+' of '+VISITS.length+' people are tracked. Everyone else keeps only a name and device (saved at most once a day) and sends no activity, so it costs almost nothing. Pick people with the button on their card below.'
-  : 'Every device is tracked: opens, activity, prayers and notifications. Switch to "only people I choose" to track just the ones you pick.'));
+  : trackedCount()+' of '+VISITS.length+' people are tracked (opens, activity, prayers, notifications). New people are tracked too. Use the Tracking button on a card to switch one person off.'));
  var row=el('div','acc-row'), m=el('div','amsg');
- var sw=el('button','abtn',sel?'Track everyone':'Track only people I choose');
+ var sw=el('button','abtn alt',sel?'Mode: track everyone':'Mode: only people I choose');
  sw.onclick=function(){
-  if(!sel&&!confirm('Only the people you choose will be tracked. Nobody is chosen yet, so everyone stops being tracked until you pick them. Continue?'))return;
+  if(!sel&&!confirm('Only the people you switch on will be tracked, and new people will not be. People are not changed by this switch, so check the Tracking button on each card. Continue?'))return;
   sw.disabled=true; apost('/api/admin/tracking',{mode:sel?'all':'selected'}).then(function(j){
    if(j.ok){TRACK=j.mode; renderTracking(); renderPeople()} else {sw.disabled=false; m.className='amsg err'; m.textContent=j.error||'Could not save'}})};
  row.appendChild(sw);
- if(sel){
+ {
   [['Track all listed',true],['Track none',false]].forEach(function(x){
    var b=el('button','abtn alt',x[0]); b.onclick=function(){b.disabled=true; apost('/api/admin/tracking',{all:x[1]}).then(function(j){
     if(j.ok){VISITS.forEach(function(v){v.tracked=x[1]}); renderTracking(); renderPeople()} else {b.disabled=false; m.className='amsg err'; m.textContent=j.error||'Could not save'}})};
