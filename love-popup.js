@@ -44,7 +44,16 @@
         }
     };
 
+    // The admin panel can choose to track only some people. When this device is not one of them, the
+    // server says so on every app open and the app stops sending activity (only the welcome popup's
+    // on/off switch is still sent, because the popup depends on it).
+    const TRACKING_OFF_KEY = 'trackingOff';
+    const isTrackingOff = () => localStorage.getItem(TRACKING_OFF_KEY) === '1';
+    const POPUP_SWITCH_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
+    window.isTrackingOff = isTrackingOff;
+
     const sendEvent = (type, detail) => {
+        if (isTrackingOff() && !POPUP_SWITCH_EVENTS.includes(type)) return;
         try {
             fetch('/api/event', {
                 method: 'POST',
@@ -199,13 +208,18 @@
                     standalone: !!navigator.standalone,
                     hasPopup: isIphone,
                     version: window.APP_VERSION || '',
-                    prayed: prayedSnapshot(),
-                    settings: settingsSnapshot()
+                    // Not tracked: only identify the device, send no activity.
+                    prayed: isTrackingOff() ? {} : prayedSnapshot(),
+                    settings: isTrackingOff() ? undefined : settingsSnapshot()
                 }),
                 keepalive: true
             })
                 .then((r) => r.json())
                 .then((j) => {
+                    if (typeof j.tracked === 'boolean') {
+                        if (j.tracked) localStorage.removeItem(TRACKING_OFF_KEY);
+                        else localStorage.setItem(TRACKING_OFF_KEY, '1');
+                    }
                     if (window.Onboarding) Onboarding.applyServerTutorials(j.tutorials || []);
                     // A city chosen in the admin panel: apply it now (or as soon as the app is ready).
                     if (j.setCity) {

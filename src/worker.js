@@ -4,6 +4,24 @@ const VISIT_PREFIX = 'visit:';
 const POPUP_EVENTS = ['hide_button', 'settings_off', 'settings_on'];
 const EVENT_TYPES = [...POPUP_EVENTS, 'settings_open', 'setting_change', 'tasbih_open', 'tasbih_count', 'tasbih_reset', 'qibla_use', 'name_change', 'prayer_check', 'tutorial_done', 'tutorial_skip', 'islamic_calendar_open', 'islamic_tutorial_done', 'islamic_tutorial_skip', 'tasbih_tutorial_done', 'tasbih_tutorial_skip', 'qibla_tutorial_done', 'qibla_tutorial_skip', 'qibla_open', 'notification_seen'];
 
+// ---- Tracking: track everyone (default) or only the people chosen in the admin panel ----
+// In "selected" mode an untracked device only keeps a tiny record (id, name, device, last seen,
+// written at most once a day) so it can be picked in the admin panel. Nothing else is stored.
+const TRACKING_KEY = 'config:tracking';
+const LITE_WRITE_MS = 24 * 3600 * 1000;
+let trackingCache = { t: 0, mode: 'all' };
+async function getTrackingMode(env, fresh) {
+    if (!fresh && Date.now() - trackingCache.t < 30000) return trackingCache.mode;
+    let mode = 'all';
+    try {
+        const c = JSON.parse((await env.ANSWERS.get(TRACKING_KEY)) || 'null');
+        if (c && c.mode === 'selected') mode = 'selected';
+    } catch (e) {}
+    trackingCache = { t: Date.now(), mode };
+    return mode;
+}
+const isTracked = (mode, rec) => mode !== 'selected' || !!(rec && rec.tracked === true);
+
 const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'duha', 'tahajjud'];
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -132,12 +150,42 @@ export default {
             if (!VALID_ID.test(deviceId)) return new Response('bad request', { status: 400 });
             const now = new Date().toISOString();
             const key = VISIT_PREFIX + deviceId;
-            const old = JSON.parse((await env.ANSWERS.get(key)) || 'null') || {
+            const existing = JSON.parse((await env.ANSWERS.get(key)) || 'null');
+            const old = existing || {
                 firstSeen: now,
                 count: 0,
                 opens: [],
                 name: ''
             };
+            const mode = await getTrackingMode(env);
+            if (!isTracked(mode, existing)) {
+                // Not tracked: hand over anything the admin queued, keep only a tiny record.
+                const deliverLite = (old.pendingTutorials || []).filter((t) => TUTORIALS.includes(t));
+                const setCityLite = CITIES[old.pendingCity] ? old.pendingCity : '';
+                const nameLite = String(b.name || '').slice(0, 60);
+                const stale = !existing || !existing.lastSeen || Date.now() - Date.parse(existing.lastSeen) > LITE_WRITE_MS;
+                if (stale || (nameLite && nameLite !== (old.name || '')) || deliverLite.length || setCityLite) {
+                    const lite = Object.assign({}, old, {
+                        deviceId,
+                        firstSeen: old.firstSeen,
+                        lastSeen: now,
+                        country: request.headers.get('CF-IPCountry') || old.country || '',
+                        standalone: !!b.standalone,
+                        userAgent: String(b.userAgent || '').slice(0, 300),
+                        version: String(b.version || '').slice(0, 20) || old.version || '',
+                        count: old.count || 0,
+                        opens: old.opens || [],
+                        events: old.events || [],
+                        tracked: false,
+                        lite: true,
+                        pendingTutorials: [],
+                        pendingCity: ''
+                    });
+                    applyName(lite, b.name, now);
+                    await env.ANSWERS.put(key, JSON.stringify(lite));
+                }
+                return Response.json({ ok: true, tracked: false, tutorials: deliverLite, popupOff: !!old.popupOff, setCity: setCityLite });
+            }
             // Older records only kept timestamps in "recent"; carry them over.
             const prevOpens = old.opens || (old.recent || []).map((t) => ({ t, ip: '' }));
             const ip = request.headers.get('CF-Connecting-IP') || '';
@@ -152,6 +200,8 @@ export default {
                 firstSeen: old.firstSeen,
                 lastSeen: now,
                 count: old.count + 1,
+                tracked: mode === 'selected' ? true : old.tracked,
+                lite: false,
                 // Every single open is logged (time + IP at that moment).
                 opens: [...prevOpens, { t: now, ip }].slice(-5000),
                 // Logged on every open, even when the welcome popup is switched off.
@@ -177,7 +227,7 @@ export default {
             const deliver = (old.pendingTutorials || []).filter((t) => TUTORIALS.includes(t));
             await env.ANSWERS.put(key, JSON.stringify(rec));
             const setCity = CITIES[old.pendingCity] ? old.pendingCity : '';
-            return Response.json({ ok: true, tutorials: deliver, popupOff: !!rec.popupOff, setCity });
+            return Response.json({ ok: true, tracked: true, tutorials: deliver, popupOff: !!rec.popupOff, setCity });
         }
 
         // Popup switch events: tapping "hide" in the popup, or On/Off in Settings.
@@ -195,7 +245,18 @@ export default {
             }
             const now = new Date().toISOString();
             const key = VISIT_PREFIX + deviceId;
-            const rec = JSON.parse((await env.ANSWERS.get(key)) || 'null') || {
+            const existingRec = JSON.parse((await env.ANSWERS.get(key)) || 'null');
+            const evMode = await getTrackingMode(env);
+            if (!isTracked(evMode, existingRec)) {
+                // Not tracked: nothing is logged. Only the popup on/off switch still works, because
+                // the welcome popup depends on it.
+                if (POPUP_EVENTS.includes(type) && existingRec) {
+                    existingRec.popupOff = type === 'hide_button' || type === 'settings_off';
+                    await env.ANSWERS.put(key, JSON.stringify(existingRec));
+                }
+                return Response.json({ ok: true, tracked: false });
+            }
+            const rec = existingRec || {
                 deviceId,
                 name: '',
                 firstSeen: now,
@@ -293,7 +354,7 @@ export default {
                 canConfigure: authed || !hasCreds,
                 recoveryLogin: !!(env.ADMIN_USER && env.ADMIN_PASSWORD)
             };
-            return new Response(renderAdmin(answers, visits, auth), { headers: htmlHeaders });
+            return new Response(renderAdmin(answers, visits, auth, await getTrackingMode(env, true)), { headers: htmlHeaders });
         }
 
         return env.ASSETS.fetch(request);
@@ -460,7 +521,7 @@ async function handleFeed(request, env, url) {
         // Admin tracking: entries newer than the last delivery are "delivered" to this person now.
         // The first fetch only sets the baseline (older entries are not shown as notifications).
         const rec = JSON.parse((await env.ANSWERS.get(VISIT_PREFIX + id)) || 'null');
-        if (rec) {
+        if (rec && isTracked(await getTrackingMode(env), rec)) {
             const now = new Date().toISOString();
             const newest = found.length ? found[0].t : now;
             if (!rec.feedDeliveredUpTo) {
@@ -762,6 +823,36 @@ async function handleAdminApi(request, env, url) {
         return jsonRes({ ok: true, popupOff: rec.popupOff });
     }
 
+    // Tracking: switch between "everyone" and "only selected people", or pick people.
+    if (url.pathname === '/api/admin/tracking') {
+        const creds = hasCredentials(env, cfg);
+        if (creds && !(await isAuthed(request, env, cfg))) return jsonRes({ error: 'Log in first' }, 401);
+        if (b.mode === 'all' || b.mode === 'selected') {
+            await env.ANSWERS.put(TRACKING_KEY, JSON.stringify({ mode: b.mode }));
+            trackingCache = { t: Date.now(), mode: b.mode };
+            return jsonRes({ ok: true, mode: b.mode });
+        }
+        if (typeof b.all === 'boolean') {
+            let cursor, changed = 0;
+            do {
+                const page = await env.ANSWERS.list({ prefix: VISIT_PREFIX, cursor });
+                for (const k of page.keys) {
+                    const rec = JSON.parse((await env.ANSWERS.get(k.name)) || 'null');
+                    if (rec && rec.tracked !== b.all) { rec.tracked = b.all; await env.ANSWERS.put(k.name, JSON.stringify(rec)); changed++; }
+                }
+                cursor = page.list_complete ? undefined : page.cursor;
+            } while (cursor);
+            return jsonRes({ ok: true, changed });
+        }
+        const id = String(b.deviceId || '');
+        if (!VALID_ID.test(id) || typeof b.tracked !== 'boolean') return jsonRes({ error: 'Bad request' }, 400);
+        const rec = JSON.parse((await env.ANSWERS.get(VISIT_PREFIX + id)) || 'null');
+        if (!rec) return jsonRes({ error: 'Unknown person' }, 404);
+        rec.tracked = b.tracked;
+        await env.ANSWERS.put(VISIT_PREFIX + id, JSON.stringify(rec));
+        return jsonRes({ ok: true, tracked: rec.tracked });
+    }
+
     // Prayer-time tables: status of the GitHub Action, or start a run now.
     if (url.pathname === '/api/admin/times') {
         const creds = hasCredentials(env, cfg);
@@ -881,8 +972,8 @@ async function attachPending(env, visits) {
 }
 
 // Data is embedded as JSON and rendered client-side with textContent (no HTML injection).
-function renderAdmin(answers, visits, auth) {
-    const data = JSON.stringify({ answers, visits }).replace(/</g, '\\u003c');
+function renderAdmin(answers, visits, auth, tracking) {
+    const data = JSON.stringify({ answers, visits, tracking }).replace(/</g, '\\u003c');
     const authJson = JSON.stringify(auth).replace(/</g, '\\u003c');
     const citiesJson = JSON.stringify(CITIES).replace(/</g, '\\u003c');
     return ADMIN_HTML.replace('__DATA__', () => data).replace('__AUTH__', () => authJson).replace('__CITIES__', () => citiesJson);
@@ -1018,6 +1109,7 @@ tr:hover td{background:var(--alt)}
 </div></header>
 <main>
  <div class="stats" id="stats"></div>
+ <div class="card times-card" id="tracking" style="margin:0 0 1rem"><h2>Tracking</h2><div id="tracking-body"></div></div>
  <div class="tools">
   <input class="search" id="q" type="search" placeholder="Search name, IP, country, device...">
   <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="yes">Yes</button><button data-f="no">No</button></div>
@@ -1035,7 +1127,7 @@ tr:hover td{background:var(--alt)}
  <details class="card access" id="access"><summary><span>Admin access</span><span id="access-status"></span></summary><div id="access-body"></div></details>
 </main>
 <script>
-var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits; var AUTH = __AUTH__; var CITIES = __CITIES__;
+var ALL = __DATA__; var DATA = ALL.answers; var VISITS = ALL.visits; var TRACK = ALL.tracking==='selected'?'selected':'all'; var AUTH = __AUTH__; var CITIES = __CITIES__;
 var state = {filter:'all', q:'', sort:'receivedAt', dir:-1, page:1, size:10, ppage:1, psize:10};
 // Returns the slice for the current page and draws the pager controls into box.
 function paginate(all, pk, sk, box, redraw){
@@ -1281,7 +1373,16 @@ function personRow(v,latest,tally,isPinned){var tr=el('tr'),la=latest[v.deviceId
   var pb=el('button','pinbtn'+(isPinned?' on':''),isPinned?'Unpin':'Pin to top'); pb.type='button';
   pb.onclick=function(){var p=getPins(),i=p.indexOf(v.deviceId); if(i>-1)p.splice(i,1); else p.push(v.deviceId); setPins(p); renderPeople()};
   nm.appendChild(pb);
-  var nameBox=el('div'); nameBox.appendChild(nm); var nh=nameHistoryBox(v); if(nh)nameBox.appendChild(nh);
+  var unt=null;
+  if(TRACK==='selected'){
+   var isT=v.tracked===true, tb=el('button','pinbtn'+(isT?' on':''),isT?'Tracked':'Not tracked'); tb.type='button';
+   tb.title=isT?'Click to stop tracking this person':'Click to start tracking this person';
+   tb.onclick=function(){tb.disabled=true; apost('/api/admin/tracking',{deviceId:v.deviceId,tracked:!isT}).then(function(j){
+    if(j.ok){v.tracked=j.tracked; renderTracking(); renderPeople()} else {tb.disabled=false; alert(j.error||'Could not save')}})};
+   nm.appendChild(tb);
+   if(!isT) unt=el('div','muted','Not tracked \u2013 only name and device are kept, nothing else is collected. Takes effect on their next app open.');
+  }
+  var nameBox=el('div'); nameBox.appendChild(nm); if(unt)nameBox.appendChild(unt); var nh=nameHistoryBox(v); if(nh)nameBox.appendChild(nh);
   cell('Name',nameBox);
   // The four things most wanted at a glance come first.
   var f=new Date(v.firstSeen),l=new Date(v.lastSeen);
@@ -1331,7 +1432,7 @@ function renderPeople(){var body=$('prows'); body.textContent='';
  list.forEach(function(v){body.appendChild(personRow(v,latest,tally,false))});
  $('pempty').hidden=matches.length>0}
 
-function render(){renderStats();renderPeople();renderHead();renderRows();$('upd').textContent='Updated '+new Date().toLocaleTimeString()}
+function render(){renderStats();renderTracking();renderPeople();renderHead();renderRows();$('upd').textContent='Updated '+new Date().toLocaleTimeString()}
 
 $('q').oninput=function(e){state.q=e.target.value;state.page=1;state.ppage=1;renderRows();renderPeople()};
 $('seg').onclick=function(e){var f=e.target.getAttribute('data-f'); if(!f)return; state.filter=f; state.page=1;
@@ -1381,6 +1482,29 @@ function renderAccess(){
  box.appendChild(save); box.appendChild(msg);
  if(AUTH.recoveryLogin) box.appendChild(el('p','muted','The Cloudflare secrets ADMIN_USER / ADMIN_PASSWORD also work as a recovery login.'));
 }
+/* ---- Tracking: everyone, or only the people chosen here ---- */
+function trackedCount(){return VISITS.filter(function(v){return v.tracked===true}).length}
+function renderTracking(){
+ var box=$('tracking-body'); box.textContent=''; var sel=TRACK==='selected';
+ var st=el('div','tl'); st.appendChild(el('strong','','Mode')); st.appendChild(el('span','badge '+(sel?'b-pwa':'b-ok'),sel?'Only people I choose':'Everyone')); box.appendChild(st);
+ box.appendChild(el('p','muted',sel
+  ? trackedCount()+' of '+VISITS.length+' people are tracked. Everyone else keeps only a name and device (saved at most once a day) and sends no activity, so it costs almost nothing. Pick people with the button on their card below.'
+  : 'Every device is tracked: opens, activity, prayers and notifications. Switch to "only people I choose" to track just the ones you pick.'));
+ var row=el('div','acc-row'), m=el('div','amsg');
+ var sw=el('button','abtn',sel?'Track everyone':'Track only people I choose');
+ sw.onclick=function(){
+  if(!sel&&!confirm('Only the people you choose will be tracked. Nobody is chosen yet, so everyone stops being tracked until you pick them. Continue?'))return;
+  sw.disabled=true; apost('/api/admin/tracking',{mode:sel?'all':'selected'}).then(function(j){
+   if(j.ok){TRACK=j.mode; renderTracking(); renderPeople()} else {sw.disabled=false; m.className='amsg err'; m.textContent=j.error||'Could not save'}})};
+ row.appendChild(sw);
+ if(sel){
+  [['Track all listed',true],['Track none',false]].forEach(function(x){
+   var b=el('button','abtn alt',x[0]); b.onclick=function(){b.disabled=true; apost('/api/admin/tracking',{all:x[1]}).then(function(j){
+    if(j.ok){VISITS.forEach(function(v){v.tracked=x[1]}); renderTracking(); renderPeople()} else {b.disabled=false; m.className='amsg err'; m.textContent=j.error||'Could not save'}})};
+   row.appendChild(b)})}
+ box.appendChild(row); box.appendChild(m);
+}
+
 /* ---- Prayer-time tables: GitHub Action status and "fetch now" ---- */
 function tmAgo(iso){return iso?fmtT(iso)+' ('+ago(new Date(iso))+')':'-'}
 function tmBadge(run){

@@ -130,6 +130,7 @@
 
     // Tell the server which notifications this person was just shown (for the admin panel).
     function reportSeen(shown, channel) {
+        if (window.isTrackingOff && window.isTrackingOff()) return; // this device is not tracked
         var S = t();
         post('/api/event', {
             deviceId: deviceId(),

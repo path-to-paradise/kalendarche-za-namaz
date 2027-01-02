@@ -233,6 +233,14 @@ Open `https://<your-worker-url>/admin`.
 * **Controls:** show a tutorial again on their next open, switch the iPhone popup on/off, set their city (applied on next open).
 * Name history shows every name a person used.
 
+**Tracking** (card under the top number)
+* **Everyone** (default): every device is tracked as described above.
+* **Only people I choose:** only people you mark as *Tracked* are followed (opens, activity, prayers, notifications). Everyone else keeps just a tiny record (id, name, device, last seen, written at most once a day) so you can find them and switch them on, and their app stops sending activity altogether, which saves Worker and KV usage. Old data of people you stop tracking is kept but no longer grows.
+* Use *Track all listed* / *Track none* for bulk changes, or the **Tracked / Not tracked** button on a person's card. Changes reach a device on its next app open (the app remembers the answer in `localStorage.trackingOff`).
+* Switching to *Only people I choose* starts with nobody selected, so pick people first if you want to keep following them.
+* Things that are features, not tracking, still work for untracked people: the welcome popup and its on/off switch, tutorials and city set from the admin, and prayer sharing itself. Their prayer-sharing notification delivery/seen history is not recorded. The yes/no answers are unaffected.
+* KV: `config:tracking` (`{mode}`) and a `tracked` flag on each `visit:<deviceId>` record.
+
 **Prayer times** (card above *Admin access*)
 * Shows when the tables **in the live app** and **on GitHub** were last changed (read from `time-table/meta.json`, which the Action rewrites whenever it commits), a badge *Live app is up to date* / *Deploying...*, the last Action run (succeeded / failed / running, scheduled or manual, link to GitHub) and the last few runs. If the last run succeeded but the tables did not change, it says grandmufti.bg had nothing new.
 * **Fetch latest times from grandmufti.bg** starts the same GitHub Action on demand. It needs the `GITHUB_TOKEN` secret (below); without it the card is a read-only status view. Only one run can be active, and requests are limited to one per minute. If the times changed, the Action commits them and Cloudflare redeploys within a few minutes; the card refreshes itself meanwhile.
