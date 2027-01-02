@@ -233,6 +233,11 @@ Open `https://<your-worker-url>/admin`.
 * **Controls:** show a tutorial again on their next open, switch the iPhone popup on/off, set their city (applied on next open).
 * Name history shows every name a person used.
 
+**Prayer times** (card above *Admin access*)
+* Shows when the tables **in the live app** and **on GitHub** were last changed (read from `time-table/meta.json`, which the Action rewrites whenever it commits), a badge *Live app is up to date* / *Deploying...*, the last Action run (succeeded / failed / running, scheduled or manual, link to GitHub) and the last few runs. If the last run succeeded but the tables did not change, it says grandmufti.bg had nothing new.
+* **Fetch latest times from grandmufti.bg** starts the same GitHub Action on demand. It needs the `GITHUB_TOKEN` secret (below); without it the card is a read-only status view. Only one run can be active, and requests are limited to one per minute. If the times changed, the Action commits them and Cloudflare redeploys within a few minutes; the card refreshes itself meanwhile.
+* Setup: create a GitHub fine-grained personal access token limited to this repository with **Actions: Read and write** and **Contents: Read**, then add it as a Worker secret named `GITHUB_TOKEN` (`npx wrangler secret put GITHUB_TOKEN`, or Dashboard → Worker → Settings → Variables and Secrets). Optional variable `GITHUB_REPO` (`owner/name`) if the repo ever moves. Never put the token in the repo.
+
 The page's top number is the count of people using the app.
 
 ---
@@ -343,7 +348,9 @@ Workers Builds (see [Hosting](#hosting-it-on-cloudflare), step 7) deploys every 
 1. checks out this repo and the converter repo `path-to-paradise/convert-grantmufti-prayer-table-to-json`,
 2. runs the converter, which downloads the current calendar from grandmufti.bg into JSON,
 3. **validates** every city (12 months, at least 28 days each, every time `H:MM`), failing the whole run if anything is off,
-4. copies the files into `time-table/` and, only if something changed, commits and pushes "Update prayer time tables for <year>".
+4. copies the files into `time-table/` and, only if something changed, writes `time-table/meta.json` (timestamp, trigger, run id) and commits and pushes "Update prayer time tables for <year>".
+
+You can watch all of this, and start a run, from the **Prayer times** card in the admin panel (see above).
 
 Requirements and caveats
 * GitHub Actions must be enabled for the repository, and the workflow needs write access (`permissions: contents: write` is declared in the file; if pushes are rejected, check *Settings → Actions → General → Workflow permissions*).

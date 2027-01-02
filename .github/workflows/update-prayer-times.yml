@@ -1,4 +1,5 @@
 name: Update prayer time tables
+run-name: Update prayer time tables (${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }})
 
 # Fetches the new year's prayer times from grandmufti.bg (via the
 # convert-grantmufti-prayer-table-to-json tool), validates the result,
@@ -95,8 +96,21 @@ jobs:
           git config user.email "path-to-paradise@users.noreply.github.com"
           if git diff --quiet -- time-table; then
             echo "No changes vs. what's already committed (grandmufti.bg is likely still serving last year's calendar). Nothing to do."
+            echo "No changes: the tables are already up to date." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # meta.json lets the admin panel see when the tables last changed and
+          # compare what is on GitHub with what the live app serves.
+          node -e "
+            const fs = require('fs');
+            const cities = fs.readdirSync('time-table').filter((f) => f.endsWith('-time.json')).length;
+            fs.writeFileSync('time-table/meta.json', JSON.stringify({
+              updatedAt: new Date().toISOString(),
+              trigger: process.env.GITHUB_EVENT_NAME,
+              runId: process.env.GITHUB_RUN_ID,
+              cities
+            }, null, 2) + '\\n');
+          "
           git add time-table
           git commit -m "Update prayer time tables for $(date +%Y)"
           git push

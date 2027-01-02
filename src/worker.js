@@ -606,6 +606,76 @@ const jsonRes = (data, status, headers) =>
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(headers || {}) }
     });
 
+// ---- Prayer-time tables: status of the GitHub Action and an on-demand run ----
+// The yearly GitHub Action (update-prayer-times.yml) fetches grandmufti.bg and commits time-table/.
+// Each commit also writes time-table/meta.json, so the admin panel can compare the copy served by
+// this app with the copy on GitHub. Secret GITHUB_TOKEN (fine-grained token, Actions: read and
+// write, Contents: read) is needed to start a run; without it the panel is still a status view.
+const TIMES_WORKFLOW = 'update-prayer-times.yml';
+const TIMES_LAST_RUN_KEY = 'times:lastrun';
+const TIMES_COOLDOWN_MS = 60000;
+
+function githubRepo(env) {
+    return /^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPO || '') ? env.GITHUB_REPO : 'path-to-paradise/kalendarche-za-namaz';
+}
+
+function githubFetch(env, path, init) {
+    const headers = {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'kalendarche-za-namaz-admin',
+        'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if (env.GITHUB_TOKEN) headers.Authorization = 'Bearer ' + env.GITHUB_TOKEN;
+    Object.assign(headers, (init && init.headers) || {});
+    return fetch('https://api.github.com' + path, Object.assign({}, init, { headers }));
+}
+
+async function timesStatus(env, url) {
+    const repo = githubRepo(env);
+    const out = { repo, canRun: !!env.GITHUB_TOKEN, runs: [], live: null, github: null, githubError: '', lastRequest: null };
+    try {
+        const r = await githubFetch(env, '/repos/' + repo + '/actions/workflows/' + TIMES_WORKFLOW + '/runs?per_page=6');
+        if (!r.ok) throw new Error('GitHub answered ' + r.status);
+        const j = await r.json();
+        out.runs = (j.workflow_runs || []).slice(0, 6).map((x) => ({
+            id: x.id, status: x.status, conclusion: x.conclusion, event: x.event,
+            createdAt: x.created_at, updatedAt: x.updated_at, url: x.html_url
+        }));
+    } catch (e) { out.githubError = 'Could not read the GitHub Action runs (' + e.message + ').'; }
+    try {
+        const r = await env.ASSETS.fetch(new Request(url.origin + '/time-table/meta.json'));
+        if (r.ok) out.live = await r.json();
+    } catch (e) {}
+    try {
+        const r = await githubFetch(env, '/repos/' + repo + '/contents/time-table/meta.json', { headers: { Accept: 'application/vnd.github.raw+json' } });
+        if (r.ok) out.github = JSON.parse(await r.text());
+    } catch (e) {}
+    try { out.lastRequest = JSON.parse((await env.ANSWERS.get(TIMES_LAST_RUN_KEY)) || 'null'); } catch (e) {}
+    return out;
+}
+
+async function startTimesRun(env, url) {
+    if (!env.GITHUB_TOKEN) return { status: 400, body: { error: 'Add the GITHUB_TOKEN secret in Cloudflare first (see the README).' } };
+    const last = JSON.parse((await env.ANSWERS.get(TIMES_LAST_RUN_KEY)) || 'null');
+    if (last && Date.now() - Date.parse(last.t) < TIMES_COOLDOWN_MS) return { status: 429, body: { error: 'A run was just requested. Wait a minute.' } };
+    const st = await timesStatus(env, url);
+    if (st.runs.some((x) => x.status === 'queued' || x.status === 'in_progress' || x.status === 'waiting')) {
+        return { status: 409, body: { error: 'A run is already in progress.' } };
+    }
+    const r = await githubFetch(env, '/repos/' + githubRepo(env) + '/actions/workflows/' + TIMES_WORKFLOW + '/dispatches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ref: 'main' })
+    });
+    if (r.status !== 204) {
+        let msg = 'GitHub answered ' + r.status;
+        if (r.status === 401 || r.status === 403 || r.status === 404) msg += ' - check that the token has Actions: read and write on the repository.';
+        return { status: 502, body: { error: msg } };
+    }
+    await env.ANSWERS.put(TIMES_LAST_RUN_KEY, JSON.stringify({ t: new Date().toISOString() }));
+    return { status: 200, body: { ok: true } };
+}
+
 async function handleAdminApi(request, env, url) {
     if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
     const origin = request.headers.get('Origin');
@@ -690,6 +760,17 @@ async function handleAdminApi(request, env, url) {
         ].slice(-400);
         await env.ANSWERS.put(VISIT_PREFIX + id, JSON.stringify(rec));
         return jsonRes({ ok: true, popupOff: rec.popupOff });
+    }
+
+    // Prayer-time tables: status of the GitHub Action, or start a run now.
+    if (url.pathname === '/api/admin/times') {
+        const creds = hasCredentials(env, cfg);
+        if (creds && !(await isAuthed(request, env, cfg))) return jsonRes({ error: 'Log in first' }, 401);
+        if (b.action === 'run') {
+            const res = await startTimesRun(env, url);
+            return jsonRes(res.body, res.status);
+        }
+        return jsonRes(Object.assign({ ok: true }, await timesStatus(env, url)));
     }
 
     if (url.pathname === '/api/admin/settings') {
@@ -869,6 +950,12 @@ tr:hover td{background:var(--alt)}
 .count{margin:.6rem .2rem;color:var(--muted);font-size:.85rem}
 /* People: every field is shown as a labelled card (same as on mobile), laid out in a grid on wide screens. */
 /* Access (login / public) settings */
+.times-card{padding:1rem 1.2rem;margin:1.4rem 0 0}
+.times-card h2{margin:0 0 .6rem;font-size:1.05rem}
+.tl{display:flex;flex-wrap:wrap;gap:.3rem .6rem;align-items:baseline;padding:.25rem 0}.tl strong{min-width:9.5rem}
+.runs{margin-top:.6rem;font-size:.85rem}.runs .rl{padding:.2rem 0;border-top:1px dashed var(--border);display:flex;flex-wrap:wrap;gap:.3rem .7rem}
+.runs a{color:var(--primary);font-weight:700}
+.b-ok{background:rgba(46,139,87,.15);color:var(--primary)}.b-bad{background:var(--yes-bg);color:var(--yes)}
 .access{margin:1.4rem 0 1rem}
 .access summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:1rem 1.2rem;font-weight:700;font-size:1.05rem}
 .access summary::-webkit-details-marker{display:none}
@@ -944,6 +1031,7 @@ tr:hover td{background:var(--alt)}
  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No answers match.</div></div>
  <div class="pager" id="pager"></div>
  <div class="count" id="count"></div>
+ <div class="card times-card" id="times"><h2>Prayer times</h2><div id="times-body" class="muted">Loading...</div></div>
  <details class="card access" id="access"><summary><span>Admin access</span><span id="access-status"></span></summary><div id="access-body"></div></details>
 </main>
 <script>
@@ -1293,6 +1381,49 @@ function renderAccess(){
  box.appendChild(save); box.appendChild(msg);
  if(AUTH.recoveryLogin) box.appendChild(el('p','muted','The Cloudflare secrets ADMIN_USER / ADMIN_PASSWORD also work as a recovery login.'));
 }
+/* ---- Prayer-time tables: GitHub Action status and "fetch now" ---- */
+function tmAgo(iso){return iso?fmtT(iso)+' ('+ago(new Date(iso))+')':'-'}
+function tmBadge(run){
+ if(run.status!=='completed') return el('span','badge b-pwa','Running');
+ if(run.conclusion==='success') return el('span','badge b-ok','Succeeded');
+ return el('span','badge b-bad',run.conclusion==='cancelled'?'Cancelled':'Failed')}
+function tmLine(label,node){var d=el('div','tl'); d.appendChild(el('strong','',label)); if(typeof node==='string')d.appendChild(el('span','',node)); else d.appendChild(node); return d}
+function renderTimes(st,msg){
+ var box=$('times-body'); box.textContent=''; box.className='';
+ if(!st){box.className='muted'; box.textContent=msg||'Could not load.'; return}
+ var live=st.live&&st.live.updatedAt, gh=st.github&&st.github.updatedAt, run=st.runs[0];
+ var synced=live&&gh&&live===gh;
+ var state=el('span','badge '+(!gh?'b-no':synced?'b-ok':'b-pwa'), !gh?'Unknown':synced?'Live app is up to date':'Deploying...');
+ box.appendChild(tmLine('Tables in the live app',live?tmAgo(live):'No record yet'));
+ box.appendChild(tmLine('Tables on GitHub',gh?tmAgo(gh):'Could not read'));
+ box.appendChild(tmLine('Status',state));
+ if(st.live&&st.live.cities) box.appendChild(tmLine('Cities',String(st.live.cities)));
+ if(run){
+  var r=el('span'); r.appendChild(tmBadge(run)); r.appendChild(document.createTextNode(' '+(run.event==='schedule'?'Scheduled (1 January)':'Started manually')+' \u2013 '+tmAgo(run.createdAt)+' '));
+  var a=el('a','','Open on GitHub'); a.href=run.url; a.target='_blank'; a.rel='noopener'; r.appendChild(a);
+  box.appendChild(tmLine('Last Action run',r));
+  if(run.status==='completed'&&run.conclusion==='success'&&live&&Date.parse(live)<Date.parse(run.createdAt)-60000)
+   box.appendChild(el('p','muted','The last run finished but found nothing new. grandmufti.bg is probably still serving the same calendar, so the tables were left as they are.'));
+ } else box.appendChild(tmLine('Last Action run',st.githubError||'No runs yet'));
+ if(st.githubError&&run) box.appendChild(el('p','muted',st.githubError));
+ if(st.runs.length>1){var rs=el('div','runs'); st.runs.forEach(function(x){var l=el('div','rl'); l.appendChild(tmBadge(x)); l.appendChild(el('span','muted',(x.event==='schedule'?'scheduled':'manual')+' \u2013 '+fmtT(x.createdAt))); rs.appendChild(l)}); box.appendChild(rs)}
+ var m=el('div','amsg'), row=el('div','acc-row'); row.style.marginTop='.8rem';
+ var go=el('button','abtn','Fetch latest times from grandmufti.bg');
+ var running=run&&run.status!=='completed';
+ if(running||!st.canRun) go.disabled=true;
+ go.onclick=function(){if(!confirm('Fetch the prayer times from grandmufti.bg now? If they changed, the app updates itself in a few minutes.'))return;
+  go.disabled=true; m.className='amsg'; m.textContent='Starting...';
+  apost('/api/admin/times',{action:'run'}).then(function(j){
+   if(j.ok){m.className='amsg ok'; m.textContent='Started. The Action takes about a minute; this refreshes by itself.'; pollTimes(12)}
+   else {go.disabled=false; m.className='amsg err'; m.textContent=j.error||'Could not start'}})};
+ var rf=el('button','abtn alt','Refresh status'); rf.onclick=function(){loadTimes()};
+ row.appendChild(go); row.appendChild(rf); box.appendChild(row); box.appendChild(m);
+ if(!st.canRun) box.appendChild(el('p','muted','To use the button, add a GITHUB_TOKEN secret to this Worker in Cloudflare (a GitHub token with Actions: read and write on '+st.repo+'). Status above works without it.'));
+}
+function loadTimes(){return apost('/api/admin/times',{}).then(function(j){if(j.ok)renderTimes(j); else renderTimes(null,j.error||'Could not load')}).catch(function(){renderTimes(null,'Network error')})}
+function pollTimes(n){if(n<=0)return; setTimeout(function(){loadTimes().then(function(){pollTimes(n-1)})},10000)}
+loadTimes();
+
 renderAccess();
 if(!AUTH.hasCredentials)$('access').open=true; /* open it when no login exists yet */
 render();
